@@ -87,24 +87,34 @@ async function legacyProduct(slug) {
   return `${header()}<main class="wrap product-page"><div class="crumb">Home / Shop / ${esc(p.name)}</div><div class="product-grid"><div class="gallery"><div class="main-photo">${p.images.length ? `<img src="${asset(p.images[0].image_path)}" alt="${esc(p.images[0].alt_text || p.name)}">` : `<span>${icon("shirt")}</span>`}</div><div class="thumbs">${p.images.map((x) => `<button><img src="${asset(x.image_path)}" alt="${esc(x.alt_text || p.name)}"></button>`).join("")}</div></div><section class="details"><span class="eyebrow">${esc(p.school_name || p.category_name || "Uniform Kings")}</span><h1>${esc(p.name)}</h1><div class="sku">Product code: ${esc(p.sku)}</div><div class="detail-price">${money(p.price)} ${p.compare_price ? `<del>${money(p.compare_price)}</del>` : ""}</div><p>${esc(p.short_description || "A quality uniform item from Uniform Kings.")}</p><form id="add-form"><label>Choose size and colour<select name="variant" required><option value="">Select an available option</option>${p.variants.map((v) => `<option value="${v.id}" ${v.stock < 1 ? "disabled" : ""}>${esc([v.size, v.colour].filter(Boolean).join(" • ") || "Standard")} — ${v.stock > 0 ? `${v.stock} available` : "Out of stock"}</option>`).join("")}</select></label><div class="buy-row"><input name="quantity" type="number" min="1" max="50" value="1"><button class="btn primary" ${p.variants.some((v) => v.stock > 0) ? "" : "disabled"}>${icon("bag-shopping")} Add to cart</button></div></form><div class="share"><b>Share this product</b><button data-share>${icon("share-nodes")} Share link</button></div><div class="assurances"><div>${icon("truck")}<span><b>Flexible delivery</b><small>Choose an available delivery or pickup method at checkout.</small></span></div><div>${icon("rotate-left")}<span><b>Exchange support</b><small>Contact our team promptly if the size is not right.</small></span></div></div></section></div><section class="description"><h2>Product details</h2><p>${esc(p.description || p.short_description || "More product information will be provided by the store team.")}</p></section></main>${footer()}`;
 }
 
-async function account() {
-  if (!me) return authPage("login");
-  const d = await request("/catalog/home");
-  return `${header()}<main class="wrap account"><aside><div class="avatar">${esc(me.name[0])}</div><h3>${esc(me.name)}</h3><span>${esc(me.email)}</span><a class="active" href="/shop">${icon("bag-shopping")} Keep shopping</a><a href="/account?section=orders">${icon("box")} My orders</a><a href="/forgot-password">${icon("key")} Change password</a><button id="logout">${icon("right-from-bracket")} Sign out</button></aside><section><span class="eyebrow">Welcome back</span><h1>Find their next uniform</h1><p class="account-lead">Your saved account makes checkout faster. Explore new products and school essentials.</p><div class="products account-products">${d.products.length ? d.products.map(productCard).join("") : '<div class="empty wide">New products will appear here as the store publishes them.</div>'}</div></section></main>${footer()}${chatWidget()}`;
-}
 
-async function checkout() {
-  const c = getCart(); if (!c.length) { go("/cart"); return ""; }
-  const methods = await request("/checkout/methods");
-  const selected = methods.find((m) => m.is_default) || methods[0];
-  return `${header()}<main class="wrap checkout"><div class="crumb">Cart / Checkout</div><div class="checkout-head"><span>${icon("lock")} Secure checkout</span><h1>Complete your order</h1></div>${methods.length ? `<form id="real-checkout-form"><section><h2><b>1</b> Contact information</h2><div class="form-grid"><label>Full name<input name="name" required value="${esc(me?.name || "")}"></label><label>Email address<input name="email" type="email" required value="${esc(me?.email || "")}"></label><label>Phone number<input name="phone" required placeholder="e.g. 0712 345 678"></label></div><h2><b>2</b> Delivery information</h2><div class="form-grid"><label>Delivery method<select name="delivery_method" required><option value="">Choose one</option><option>Home delivery</option><option>Shop pickup</option><option>School delivery</option><option>Pickup point</option></select></label><label class="full">Delivery address or pickup details<textarea name="address" required></textarea></label></div><h2><b>3</b> Choose checkout option</h2><div class="methods">${methods.map((m) => `<label><input type="radio" name="checkout_method" value="${m.code}" data-method-name="${esc(m.name)}" ${m.code === selected.code ? "checked" : ""}><span>${icon(m.code === "whatsapp" ? "comment-dots" : "wallet")}<b>${esc(m.name)}${m.is_default ? " <small>(recommended)</small>" : ""}</b><small>${esc(m.instructions || "")}</small></span></label>`).join("")}</div></section><aside class="summary"><h2>Your order</h2>${c.map((i) => `<div><span>${esc(i.name)} ${i.size ? `(${esc(i.size)}${i.colour ? `, ${esc(i.colour)}` : ""})` : ""} × ${i.quantity}</span><b>${money(i.price * i.quantity)}</b></div>`).join("")}<hr><div class="total"><span>Total</span><b>${money(totalCart())}</b></div><button class="btn primary" id="checkout-start">Continue with ${esc(selected.name)}</button><small>The button opens the checkout method selected above.</small></aside></form>` : '<div class="empty wide">Checkout is temporarily unavailable because the store has not enabled a payment or ordering method yet.</div>'}</main>${footer()}${chatWidget()}`;
-}
 
 async function adminCategories() {
   const data = await request("/admin/categories");
   window.__adminCategories=data;
   return `<div class="admin-shell">${adminSide("categories")}<main>${adminTop("Categories")}<div class="admin-content"><div class="admin-heading"><div><h1>Categories</h1><p>Create, organise and edit the collections customers browse.</p></div></div><form class="data-card category-editor category-add" data-admin-form="category"><div class="form-grid"><label>Category name<input name="name" required></label><label>Display order<input name="sort_order" type="number" value="0"></label><label class="full">Description<textarea name="description"></textarea></label></div><button class="btn primary">${icon("plus")} Add category</button></form><section class="data-card"><div class="data-head"><div><h3>Shop categories</h3><small>${data.length} categor${data.length===1?"y":"ies"}</small></div></div><div class="table-wrap"><table><thead><tr><th>Category</th><th>Description</th><th>Order</th><th>Visibility</th><th></th></tr></thead><tbody>${data.length?data.map((c)=>`<tr><td><b>${esc(c.name)}</b><small>/${esc(c.slug)}</small></td><td>${esc(c.description || "—")}</td><td>${c.sort_order || 0}</td><td><span class="status ${c.is_active?"active":""}">${c.is_active?"Visible":"Hidden"}</span></td><td><button class="table-edit" type="button" data-edit-category="${c.id}">${icon("pen")} Edit</button></td></tr>`).join(""):'<tr><td colspan="5"><div class="empty">No categories yet.</div></td></tr>'}</tbody></table></div></section><div class="catalog-modal" data-category-modal hidden><button type="button" class="modal-backdrop" data-close-category aria-label="Close"></button><form class="data-card category-editor" data-category-edit=""><div class="category-editor-head"><b>Edit category</b><button type="button" data-close-category aria-label="Close">${icon("xmark")}</button></div><div class="form-grid"><label>Name<input name="name" required></label><label>URL slug<input name="slug"></label><label>Display order<input name="sort_order" type="number"></label><label><input name="is_active" type="checkbox"> Visible in shop</label><label class="full">Description<textarea name="description"></textarea></label><label class="full">SEO title<input name="seo_title" maxlength="190"></label><label class="full">SEO description<textarea name="seo_description" maxlength="300"></textarea></label></div><button class="btn primary">Save category</button></form></div></div></main></div>`;
 }
+
+const variantKey = (size, colour) => JSON.stringify([size || "", colour || ""]);
+const listValues = (value) => [...new Set(String(value || "").split(",").map((item) => item.trim()).filter(Boolean))];
+function variantCombos(form) {
+  const sizes = listValues(form.elements.sizes?.value), colours = listValues(form.elements.colours?.value);
+  return (sizes.length ? sizes : [""]).flatMap((size) => (colours.length ? colours : [""]).map((colour) => ({ size, colour })));
+}
+const variantStockSection = () => `<div class="full variant-stock"><b>Stock per option</b><small>Enter the quantity on hand for each size and colour. Options update as you edit sizes and colours.</small><div class="variant-stock-grid" data-variant-stock></div></div>`;
+function renderVariantStock(form) {
+  const target = form.querySelector("[data-variant-stock]");
+  if (!target) return;
+  form.__variantStock ||= new Map(form.id === "edit-product-form" ? window.__variantStockSeed || [] : []);
+  target.innerHTML = variantCombos(form).map(({ size, colour }) => `<label>${esc([size, colour].filter(Boolean).join(" / ") || "Standard")}<input type="number" min="0" step="1" data-stock-key="${esc(variantKey(size, colour))}" value="${form.__variantStock.get(variantKey(size, colour)) ?? 0}"></label>`).join("");
+}
+const variantsWithStock = (form) => variantCombos(form).map(({ size, colour }) => ({ size, colour, stock: form.__variantStock?.get(variantKey(size, colour)) || 0 }));
+document.addEventListener("input", (event) => {
+  const form = event.target.closest("#better-product-form, #edit-product-form");
+  if (!form) return;
+  if (event.target.dataset.stockKey !== undefined) form.__variantStock.set(event.target.dataset.stockKey, Math.max(0, Math.floor(+event.target.value || 0)));
+  else if (["sizes", "colours"].includes(event.target.name)) renderVariantStock(form);
+});
 
 function productMetadataFields(product = {}) {
   const selected = (value, expected) => String(value || "").toLowerCase() === expected ? "selected" : "";
@@ -119,7 +129,7 @@ async function adminSchools() {
 async function adminProductNew() {
   window.__editingProduct = null;
   const filters = await request("/filters");
-  return `<div class="admin-shell">${adminSide("products")}<main>${adminTop("Add product")}<div class="admin-content"><div class="admin-heading"><div><h1>Add product</h1><p>Use comma-separated sizes and colours. Stock is shared by the whole product.</p></div><a class="btn ghost" href="/admin/products">Cancel</a></div><form id="better-product-form" class="data-card product-form"><div class="form-grid"><label>Product name<input name="name" required maxlength="190"></label><label>Category<select name="category_id"><option value="">General catalogue</option>${filters.categories.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label><label>School (optional)<select name="school_id"><option value="">Not school-specific</option>${filters.schools.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label><label>Price (KES)<input name="price" type="number" min="0" step="0.01" required></label><label>Previous price (optional)<input name="compare_price" type="number" min="0" step="0.01"></label><label>Sizes <small>Separate with commas</small><input name="sizes" placeholder="e.g. 38, 39, 40, 41"></label><label>Colours <small>Separate with commas</small><input name="colours" placeholder="e.g. Black, Brown, Navy"></label><label>Total product stock<input name="stock" type="number" min="0" value="0" required></label><label>Product images <small>Select up to 16 images</small><input name="images" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"></label><label class="full">Short description<textarea name="short_description" maxlength="300"></textarea></label><label class="full">Full description<textarea name="description"></textarea></label><label>Status<select name="status"><option value="active">Active</option><option value="draft">Draft</option></select></label><label><input name="is_featured" type="checkbox"> Feature on homepage</label><label><input name="is_new" type="checkbox"> Mark as new</label></div><div class="form-actions"><button class="btn primary">Save product and options</button></div></form></div></main></div>`;
+  return `<div class="admin-shell">${adminSide("products")}<main>${adminTop("Add product")}<div class="admin-content"><div class="admin-heading"><div><h1>Add product</h1><p>Use comma-separated sizes and colours, then enter the stock for each option.</p></div><a class="btn ghost" href="/admin/products">Cancel</a></div><form id="better-product-form" class="data-card product-form"><div class="form-grid"><label>Product name<input name="name" required maxlength="190"></label><label>Category<select name="category_id"><option value="">General catalogue</option>${filters.categories.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label><label>School (optional)<select name="school_id"><option value="">Not school-specific</option>${filters.schools.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></label><label>Price (KES)<input name="price" type="number" min="0" step="0.01" required></label><label>Previous price (optional)<input name="compare_price" type="number" min="0" step="0.01"></label><label>Sizes <small>Separate with commas</small><input name="sizes" placeholder="e.g. 38, 39, 40, 41"></label><label>Colours <small>Separate with commas</small><input name="colours" placeholder="e.g. Black, Brown, Navy"></label>${variantStockSection()}<label>Product images <small>Select up to 16 images</small><input name="images" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"></label><label class="full">Short description<textarea name="short_description" maxlength="300"></textarea></label><label class="full">Full description<textarea name="description"></textarea></label><label>Status<select name="status"><option value="active">Active</option><option value="draft">Draft</option></select></label><label><input name="is_featured" type="checkbox"> Feature on homepage</label><label><input name="is_new" type="checkbox"> Mark as new</label></div><div class="form-actions"><button class="btn primary">Save product and options</button></div></form></div></main></div>`;
 }
 
 async function adminCheckout() {
@@ -127,10 +137,6 @@ async function adminCheckout() {
   return `<div class="admin-shell">${adminSide("checkout")}<main>${adminTop("Checkout options")}<div class="admin-content"><div class="admin-heading"><div><h1>Checkout options</h1><p>Turn methods on or off. Only one enabled method can be the default.</p></div></div><div class="checkout-admin">${data.map((m) => { let cfg={};try{cfg=typeof m.config_json === "string" ? JSON.parse(m.config_json) : m.config_json || {}}catch{} return `<form data-method="${m.id}"><div class="method-icon">${icon(m.code === "whatsapp" ? "comment-dots" : "credit-card")}</div><div class="method-fields"><label class="switch"><input type="checkbox" name="is_enabled" ${m.is_enabled ? "checked" : ""}><span></span><b>Enabled</b></label><label class="default-choice"><input type="radio" name="default-checkout" ${m.is_default ? "checked" : ""} ${m.is_enabled ? "" : "disabled"}><b>Use as default checkout</b></label><label>Display name<input name="name" value="${esc(m.name)}" required></label><label>Customer instructions<textarea name="instructions">${esc(m.instructions || "")}</textarea></label>${m.code === "whatsapp" ? `<label>WhatsApp number<input name="whatsapp_number" value="${esc(cfg.whatsapp_number || "")}" placeholder="2547…"></label>` : ""}</div><button class="btn primary">Save changes</button></form>`; }).join("")}</div></div></main></div>`;
 }
 
-function adminSide(active) {
-  const link = (key, href, symbol, label) => `<a class="${active === key ? "active" : ""}" href="${href}">${icon(symbol)} ${label}</a>`;
-  return `<aside class="admin-side"><a class="admin-brand" href="/admin"><img src="/logo.jpeg"><span><b>Uniform Kings</b><small>Administration</small></span></a><small>OVERVIEW</small>${link("dashboard", "/admin", "chart-pie", "Dashboard")}<small>CATALOGUE</small>${link("products", "/admin/products", "shirt", "Products")}${link("categories", "/admin/categories", "border-all", "Categories")}${link("schools", "/admin/schools", "school", "Schools")}${link("offers", "/admin/offers", "tags", "Offers")}${link("hero", "/admin/hero-images", "images", "Hero images")}${link("orders", "/admin/orders", "box", "Orders")}${link("walkins", "/admin/walkins", "cash-register", "Walk-in sale")}${link("inventory", "/admin/inventory", "warehouse", "Inventory")}<small>CONFIGURATION</small>${link("checkout", "/admin/checkout", "credit-card", "Checkout options")}${link("settings", "/admin/settings", "gear", "Settings")}</aside>`;
-}
 
 async function adminOffers() {
   const products = await request("/admin/products");
@@ -153,6 +159,33 @@ async function adminSettings() {
   return `<div class="admin-shell">${adminSide("settings")}<main>${adminTop("Store settings")}<div class="admin-content"><div class="admin-heading"><div><h1>Store settings</h1><p>Update the public contact details shown across the shop.</p></div></div><form id="store-settings-form" class="data-card product-form"><div class="form-grid"><label>Store name<input name="site_name" value="${esc(data.site_name || "Uniform Kings")}" required></label><label>Contact phone<input name="contact_phone" value="${esc(data.contact_phone || "")}" inputmode="tel"></label><label>Contact email<input name="contact_email" value="${esc(data.contact_email || "")}" type="email"></label><label>WhatsApp number<input name="whatsapp_number" value="${esc(data.whatsapp_number || "")}" inputmode="tel"></label></div><div class="form-actions"><button class="btn primary">Save settings</button></div></form></div></main></div>`;
 }
 
+async function adminUsers() {
+  const sp = new URLSearchParams(location.search);
+  const { roles, users } = await request(`/admin/users?${new URLSearchParams({ q: sp.get("q") || "" })}`);
+  const roleLabel = (role) => role.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+  const rowsHtml = users.map((user) => `<tr><td><b>${esc(user.name)}</b></td><td>${esc(user.email)}</td><td><span class="status ${user.status === "active" ? "active" : ""}">${esc(user.status)}</span></td><td>${+user.id === +me.id ? `<b>${roleLabel(user.role)}</b><small>Your account</small>` : `<select data-user-role="${user.id}" data-current="${esc(user.role)}" aria-label="Role for ${esc(user.name)}">${roles.map((role) => `<option value="${role}" ${user.role === role ? "selected" : ""}>${roleLabel(role)}</option>`).join("")}</select>`}</td></tr>`).join("");
+  return `<div class="admin-shell">${adminSide("users")}<main>${adminTop("Team & roles")}<div class="admin-content"><div class="admin-heading"><div><h1>Team & roles</h1><p>New team members create a normal account first, then you assign their role here. Customers have no admin access.</p></div></div><form class="admin-product-filters" data-user-search><label>${icon("magnifying-glass")}<input name="q" value="${esc(sp.get("q") || "")}" placeholder="Search name or email"></label><button class="btn primary">Search</button><a href="/admin/users">Clear</a></form><section class="data-card"><div class="data-head"><div><h3>Accounts</h3><small>${users.length} account${users.length === 1 ? "" : "s"}${users.length >= 200 ? " · search to narrow the list" : ""}</small></div></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Role</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="4"><div class="empty">No matching accounts.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+document.addEventListener("change", async (event) => {
+  const select = event.target.closest("[data-user-role]");
+  if (!select) return;
+  const previous = select.dataset.current;
+  if (select.value === "super_admin" && !confirm("Super admins can change everyone's role. Continue?")) { select.value = previous; return; }
+  select.disabled = true;
+  try { await request(`/admin/users/${select.dataset.userRole}`, { method:"PATCH", body:JSON.stringify({ role:select.value }) }); select.dataset.current = select.value; toast("Role updated."); }
+  catch (error) { select.value = previous; toast(error.message, "error"); }
+  finally { select.disabled = false; }
+});
+
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form.matches("[data-user-search]")) return;
+  event.preventDefault(); event.stopImmediatePropagation();
+  const q = String(new FormData(form).get("q") || "").trim();
+  go(`/admin/users${q ? `?${new URLSearchParams({ q })}` : ""}`);
+}, true);
+
 function recoveryPage(reset = false) {
   return `${header()}<main class="auth-page"><section><a class="brand" href="/"><img src="/logo.jpeg"><span><b>UNIFORM KINGS</b><em>QUALITY UNIFORMS · PROUD FUTURES</em></span></a><span class="eyebrow">Account security</span><h1>${reset ? "Choose a new password" : "Reset your password"}</h1><p>${reset ? "Enter a strong new password to continue shopping." : "Enter your email and we will send a secure reset link."}</p><form id="${reset ? "reset-password-form" : "forgot-password-form"}">${reset ? "" : '<label>Email address<input type="email" name="email" required autocomplete="email"></label>'}${reset ? '<label>New password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>' : ""}<button class="btn primary">${reset ? "Save new password" : "Send reset link"}</button></form><small><a href="/login">Back to sign in</a></small></section><aside><img src="/logo.jpeg" alt=""><h2>Shop with confidence.</h2></aside></main>${footer()}`;
 }
@@ -162,10 +195,10 @@ async function render() {
   window.scrollTo(0, 0);
   let path = location.pathname;
   if (me && me.role !== "customer" && !path.startsWith("/admin")) { history.replaceState({}, "", "/admin"); path = "/admin"; }
-  const privatePage = path.startsWith("/admin") || ["/account", "/cart", "/checkout", "/login", "/register", "/forgot-password", "/reset-password"].includes(path);
+  const privatePage = path.startsWith("/admin") || ["/account", "/cart", "/checkout", "/wishlist", "/login", "/register", "/forgot-password", "/reset-password"].includes(path);
   setSeo({ title:"Uniform Kings Kenya | Quality Uniforms", description:"Shop school uniforms, school shoes, sportswear and professional uniforms from Uniform Kings Kenya.", path, robots:privatePage ? "noindex,nofollow" : undefined });
   try {
-    if (path === "/") app.innerHTML = await managedHome();
+    if (path === "/") app.innerHTML = await storefrontHome();
     else if (path === "/shop") app.innerHTML = await shop();
     else if (path.startsWith("/product/")) app.innerHTML = await product(decodeURIComponent(path.split("/").pop()));
     else if (path === "/cart") app.innerHTML = cartPage();
@@ -174,7 +207,19 @@ async function render() {
     else if (path === "/register") app.innerHTML = authPage("register");
     else if (path === "/forgot-password") app.innerHTML = recoveryPage();
     else if (path === "/reset-password") app.innerHTML = recoveryPage(true);
-    else if (["/about", "/delivery", "/returns", "/privacy"].includes(path)) app.innerHTML = informationPage(path.slice(1));
+    else if (["/about", "/delivery", "/returns", "/privacy", "/terms", "/refunds"].includes(path)) app.innerHTML = informationPage(path.slice(1));
+    else if (path === "/schools") app.innerHTML = await schoolsPage();
+    else if (path.startsWith("/school/")) app.innerHTML = await schoolPage(decodeURIComponent(path.split("/").pop()));
+    else if (path === "/packages") app.innerHTML = await packagesPage();
+    else if (path.startsWith("/package/")) app.innerHTML = await packagePage(decodeURIComponent(path.split("/").pop()));
+    else if (path === "/wishlist") app.innerHTML = await wishlistPage();
+    else if (path === "/track") app.innerHTML = trackPage();
+    else if (path === "/bulk-orders") app.innerHTML = bulkOrdersPage();
+    else if (path === "/contact") app.innerHTML = contactPage();
+    else if (path === "/size-guide") app.innerHTML = sizeGuidePage();
+    else if (path === "/faq") app.innerHTML = faqPage();
+    else if (path === "/offers") { history.replaceState({}, "", "/shop?offer=1"); app.innerHTML = await shop(); }
+    else if (path === "/new-arrivals") { history.replaceState({}, "", "/shop?new=1"); app.innerHTML = await shop(); }
     else if (path === "/account") app.innerHTML = await account();
     else if (path === "/admin") app.innerHTML = await adminDashboard();
     else if (path === "/admin/products") app.innerHTML = await adminProducts();
@@ -188,8 +233,20 @@ async function render() {
     else if (path === "/admin/walkins") app.innerHTML = await adminWalkins();
     else if (path === "/admin/inventory") app.innerHTML = await adminInventory();
     else if (path === "/admin/settings") app.innerHTML = await adminSettings();
+    else if (path === "/admin/users") app.innerHTML = await adminUsers();
     else if (path.startsWith("/admin/receipt/")) app.innerHTML = await orderDetailPage(path.split("/").pop());
     else if (path === "/admin/checkout") app.innerHTML = await adminCheckout();
+    else if (path === "/admin/reports") app.innerHTML = await adminReports();
+    else if (path === "/admin/coupons") app.innerHTML = await adminCoupons();
+    else if (path === "/admin/reviews") app.innerHTML = await adminReviews();
+    else if (path === "/admin/returns") app.innerHTML = await adminReturns();
+    else if (path === "/admin/quotes") app.innerHTML = await adminQuotes();
+    else if (path === "/admin/messages") app.innerHTML = await adminMessages();
+    else if (path === "/admin/customers") app.innerHTML = await adminCustomers();
+    else if (path === "/admin/delivery") app.innerHTML = await adminDelivery();
+    else if (path === "/admin/packages") app.innerHTML = await adminPackages();
+    else if (path === "/admin/stock") app.innerHTML = await adminStock();
+    else if (path === "/admin/import") app.innerHTML = adminImport();
     else app.innerHTML = `${header()}<main class="not-found"><h1>404</h1><p>We could not find that page.</p><a class="btn primary" href="/">Go home</a></main>${footer()}`;
     if (!path.startsWith("/admin") && !document.querySelector("#product-helper"))
       app.insertAdjacentHTML("beforeend", chatWidget());
@@ -203,6 +260,8 @@ async function render() {
       const d = window.__dashboard;
       const { Chart } = await import("chart.js/auto");
       new Chart(document.querySelector("#sales-chart"), { type: "line", data: { labels: d.sales.map((x) => new Date(x.day).toLocaleDateString("en-KE", { month: "short", day: "numeric" })), datasets: [{ data: d.sales.map((x) => x.total), borderColor: "#c9972d", backgroundColor: "rgba(201,151,45,.12)", fill: true, tension: .35 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } }, responsive: true, maintainAspectRatio: false } });
+      if (document.querySelector("#monthly-chart"))
+        new Chart(document.querySelector("#monthly-chart"), { type: "bar", data: { labels: (d.monthly || []).map((x) => new Date(`${x.period}-01`).toLocaleDateString("en-KE", { month: "short", year: "2-digit" })), datasets: [{ data: (d.monthly || []).map((x) => x.total), backgroundColor: "#071a3d", borderRadius: 6 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } }, responsive: true, maintainAspectRatio: false } });
     }
   } catch (e) { console.error("Page data failed to load",e); if (path.startsWith("/admin") && app.querySelector(".admin-shell")) toast(import.meta.env.DEV ? `Could not load: ${e.message}` : "Store data could not load. Please try again.", "error"); else if(pageLoadRetries<2){pageLoadRetries++;app.innerHTML=`<main class="boot"><img src="/logo.jpeg" alt="Uniform Kings"><i class="fa-solid fa-spinner fa-spin"></i><b>Preparing Uniform Kings…</b></main>`;pageLoadRetryTimer=setTimeout(()=>render(),1000*pageLoadRetries);}else app.innerHTML=`${header()}<main class="not-found"><h1>Store temporarily unavailable</h1><p>We could not reach the catalogue service.</p><button class="btn primary" data-page-retry>Retry now</button></main>${footer()}`; }
   if(location.pathname==="/admin/walkins"&&window.__walkinProducts){const list=document.querySelector(".pos-product-list");if(list&&!document.querySelector("[data-pos-search]")){list.insertAdjacentHTML("beforebegin",`<label class="pos-search">${icon("magnifying-glass")}<input data-pos-search placeholder="Search product, category or school" autocomplete="off"><small data-pos-count>${window.__walkinProducts.length} available products</small></label>`);list.querySelectorAll("[data-pos-product]").forEach((button,index)=>{const product=window.__walkinProducts[index];button.dataset.searchText=[product.name,product.category_name,product.school_name].filter(Boolean).join(" ").toLowerCase();button.insertAdjacentHTML("afterbegin",product.image_path?`<img src="${asset(product.image_path)}" alt="${esc(product.name)}">`:`<span class="pos-product-placeholder">${icon("shirt")}</span>`);});}}
@@ -289,6 +348,7 @@ function enhanceInputs() {
     if (!anchor) return;
     anchor.insertAdjacentHTML("afterend", productMetadataFields(window.__editingProduct || {}));
   });
+  document.querySelectorAll("#better-product-form, #edit-product-form").forEach(renderVariantStock);
   if (document.querySelector(".shop-page") && window.__catalogPage) {
     const count=document.querySelector(".shop-title p"); if(count)count.textContent=`${window.__catalogPage.total} product${window.__catalogPage.total===1?"":"s"} available`;
     const grid=document.querySelector(".shop-grid"); if(grid&&!grid.nextElementSibling?.matches(".catalog-pagination,.catalog-count"))grid.insertAdjacentHTML("afterend",window.__catalogPage.html);
@@ -343,12 +403,6 @@ document.addEventListener("submit", async (event) => {
   try { const result=await request(`/products?q=${encodeURIComponent(query)}`); target.innerHTML=result.length ? result.slice(0,5).map((p)=>`<a href="/product/${p.slug}">${p.image_path?`<img src="${asset(p.image_path)}" alt="">`:""}<span>${esc(p.name)}<small>${money(p.price)}</small></span></a>`).join("") : '<small>Try asking about delivery, sizes, exchanges, schools or a product name.</small>'; } catch(error){ target.innerHTML='<small>I could not reach the catalogue just now.</small>'; }
 });
 
-function productCard(product) {
-  const images = String(product.image_paths || product.image_path || "").split("|").filter(Boolean);
-  const discount = +product.compare_price > +product.price ? Math.round((1 - +product.price / +product.compare_price) * 100) : 0;
-  const saving = discount ? +product.compare_price - +product.price : 0;
-  return `<article class="product-card storefront-card"><a class="product-img" href="/product/${esc(product.slug)}"><div class="card-image-track">${images.length ? images.map((src) => `<img loading="lazy" src="${asset(src)}" alt="${esc(product.name)}">`).join("") : `<span>${icon("shirt")}</span>`}</div>${discount ? `<b class="pill offer-pill">Save ${money(saving)}</b>` : product.is_new ? '<b class="pill">NEW</b>' : ""}</a><div class="product-body"><a class="product-name" href="/product/${esc(product.slug)}">${esc(product.name)}</a><div class="price"><span class="price-values">${discount ? `<del>${money(product.compare_price)}</del>` : ""}<b>${money(product.price)}</b></span><a class="card-cart" href="/product/${esc(product.slug)}" aria-label="Choose options for ${esc(product.name)}" title="Choose size and colour">${icon("cart-plus")}</a></div></div></article>`;
-}
 
 async function adminProducts() {
   const sp=new URLSearchParams(location.search);
@@ -361,16 +415,15 @@ async function adminProducts() {
 }
 
 async function adminProductEdit(id) {
-  const [products, filters] = await Promise.all([request("/admin/products"), request("/filters")]);
-  const p = products.find((product) => +product.id === +id);
-  if (!p) throw new Error("Product not found.");
-  const detail = await request(`/admin/products/${p.id}`);
+  const [detail, filters] = await Promise.all([request(`/admin/products/${+id}`), request("/filters")]);
+  const p = detail;
   window.__editingProduct = detail;
   const sizes = [...new Set(detail.variants.map((v) => v.size).filter(Boolean))].join(", ");
   const colours = [...new Set(detail.variants.map((v) => v.colour).filter(Boolean))].join(", ");
   window.__deletedProductImages=new Set();
+  window.__variantStockSeed = new Map(detail.variants.map((variant) => [variantKey(variant.size, variant.colour), +variant.stock || 0]));
   const images = detail.images.map((image) => `<span class="editable-image" data-product-image-card="${image.id}"><img src="${asset(image.image_path)}" alt="${esc(image.alt_text || p.name)}"><button type="button" data-remove-product-image="${image.id}" aria-label="Remove image">${icon("xmark")}</button></span>`).join("");
-  return `<div class="admin-shell">${adminSide("products")}<main>${adminTop("Edit product")}<div class="admin-content"><div class="admin-heading"><div><h1>Edit product</h1><p>Edit every product detail, option, image and shared stock quantity.</p></div><a class="btn ghost" href="/admin/products">Back to products</a></div><form id="edit-product-form" data-product-id="${p.id}" class="data-card product-form"><div class="form-grid"><label>Product name<input name="name" value="${esc(p.name)}" required></label><label>Category<select name="category_id"><option value="">General catalogue</option>${filters.categories.map((x) => `<option value="${x.id}" ${+p.category_id === +x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><label>School<select name="school_id"><option value="">Not school-specific</option>${filters.schools.map((x) => `<option value="${x.id}" ${+p.school_id === +x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><label>Price (KES)<input name="price" type="number" min="0" step="0.01" value="${p.price}" required></label><label>Previous price<input name="compare_price" type="number" min="0" step="0.01" value="${p.compare_price || ""}"></label><label>Total product stock <small>Shared across all options</small><input name="stock" type="number" min="0" value="${p.stock}" required></label><label>Sizes <small>Separate with commas</small><input name="sizes" value="${esc(sizes)}"></label><label>Colours <small>Separate with commas</small><input name="colours" value="${esc(colours)}"></label><label>Status<select name="status"><option value="active" ${p.status === "active" ? "selected" : ""}>Active</option><option value="draft" ${p.status === "draft" ? "selected" : ""}>Draft</option><option value="archived" ${p.status === "archived" ? "selected" : ""}>Archived</option></select></label><label>Upload more images <small>Select up to 16</small><input name="images" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"></label>${images ? `<div class="full edit-product-images">${images}</div>` : ""}<label class="full">Short description<textarea name="short_description" maxlength="300">${esc(p.short_description || "")}</textarea></label><label class="full">Full description<textarea name="description">${esc(p.description || "")}</textarea></label><label class="full">SEO title<input name="seo_title" value="${esc(p.seo_title || "")}" maxlength="190"></label><label class="full">SEO description<textarea name="seo_description" maxlength="300">${esc(p.seo_description || "")}</textarea></label><label><input name="is_featured" type="checkbox" ${p.is_featured ? "checked" : ""}> Feature on homepage</label><label><input name="is_new" type="checkbox" ${p.is_new ? "checked" : ""}> Mark as new</label></div><div class="form-actions"><button class="btn primary">Save all changes</button></div></form></div></main></div>`;
+  return `<div class="admin-shell">${adminSide("products")}<main>${adminTop("Edit product")}<div class="admin-content"><div class="admin-heading"><div><h1>Edit product</h1><p>Edit every product detail, option, image and the stock for each size and colour.</p></div><a class="btn ghost" href="/admin/products">Back to products</a></div><form id="edit-product-form" data-product-id="${p.id}" class="data-card product-form"><div class="form-grid"><label>Product name<input name="name" value="${esc(p.name)}" required></label><label>Category<select name="category_id"><option value="">General catalogue</option>${filters.categories.map((x) => `<option value="${x.id}" ${+p.category_id === +x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><label>School<select name="school_id"><option value="">Not school-specific</option>${filters.schools.map((x) => `<option value="${x.id}" ${+p.school_id === +x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label><label>Price (KES)<input name="price" type="number" min="0" step="0.01" value="${p.price}" required></label><label>Previous price<input name="compare_price" type="number" min="0" step="0.01" value="${p.compare_price || ""}"></label><label>Sizes <small>Separate with commas</small><input name="sizes" value="${esc(sizes)}"></label><label>Colours <small>Separate with commas</small><input name="colours" value="${esc(colours)}"></label>${variantStockSection()}<label>Status<select name="status"><option value="active" ${p.status === "active" ? "selected" : ""}>Active</option><option value="draft" ${p.status === "draft" ? "selected" : ""}>Draft</option><option value="archived" ${p.status === "archived" ? "selected" : ""}>Archived</option></select></label><label>Upload more images <small>Select up to 16</small><input name="images" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"></label>${images ? `<div class="full edit-product-images">${images}</div>` : ""}<label class="full">Short description<textarea name="short_description" maxlength="300">${esc(p.short_description || "")}</textarea></label><label class="full">Full description<textarea name="description">${esc(p.description || "")}</textarea></label><label class="full">SEO title<input name="seo_title" value="${esc(p.seo_title || "")}" maxlength="190"></label><label class="full">SEO description<textarea name="seo_description" maxlength="300">${esc(p.seo_description || "")}</textarea></label><label><input name="is_featured" type="checkbox" ${p.is_featured ? "checked" : ""}> Feature on homepage</label><label><input name="is_new" type="checkbox" ${p.is_new ? "checked" : ""}> Mark as new</label></div><div class="form-actions"><button class="btn primary">Save all changes</button></div></form></div></main></div>`;
 }
 
 async function home() {
@@ -497,10 +550,6 @@ document.addEventListener("click", async (event) => {
     if (error.name !== "AbortError") toast("Unable to share this product.", "error");
   }
 }, true);
-function cartPage() {
-  const c = getCart();
-  return `${header()}<main class="wrap cart-page"><div class="crumb">Home / Cart</div><h1>Your shopping cart</h1>${c.length ? `<div class="cart-grid"><div class="cart-items">${c.map((i) => `<article><div class="cart-img">${i.image ? `<img src="${asset(i.image)}" alt="${esc(i.name)}">` : icon("shirt")}</div><div><a href="/product/${i.slug}"><b>${esc(i.name)}</b></a><small>${esc([i.size, i.colour].filter(Boolean).join(" • "))}</small><span>${money(i.price)}</span></div><div class="qty"><button data-qty="-1" data-id="${i.variant_id}">−</button><b>${i.quantity}</b><button data-qty="1" data-id="${i.variant_id}">+</button></div><button class="remove" data-remove="${i.variant_id}" aria-label="Remove">${icon("trash")}</button></article>`).join("")}</div><aside class="summary"><h2>Order summary</h2><div><span>Subtotal</span><b>${money(totalCart())}</b></div><div><span>Delivery</span><span>Calculated at checkout</span></div><hr><div class="total"><span>Total</span><b>${money(totalCart())}</b></div><a class="btn primary" href="/checkout">Continue to checkout ${icon("arrow-right")}</a><a href="/shop">Continue shopping</a></aside></div>` : `<div class="empty-cart">${icon("bag-shopping")}<h2>Your cart is empty</h2><p>Browse the catalogue to find uniforms and accessories.</p><a class="btn primary" href="/shop">Start shopping</a></div>`}</main>${footer()}`;
-}
 async function legacyCheckout() {
   const c = getCart();
   if (!c.length) {
@@ -523,11 +572,6 @@ const legacyAdminSide = (active) =>
   `<aside class="admin-side"><a class="admin-brand" href="/admin"><img src="/logo.jpeg"><span><b>Uniform Kings</b><small>Administration</small></span></a><small>OVERVIEW</small><a class="${active === "dashboard" ? "active" : ""}" href="/admin">${icon("chart-pie")} Dashboard</a><small>COMMERCE</small><a class="${active === "products" ? "active" : ""}" href="/admin/products">${icon("shirt")} Products</a><a class="${active === "orders" ? "active" : ""}" href="/admin/orders">${icon("box")} Orders</a><a href="/admin">${icon("warehouse")} Inventory</a><a href="/admin">${icon("users")} Customers</a><a href="/admin">${icon("school")} Schools</a><small>CONFIGURATION</small><a class="${active === "checkout" ? "active" : ""}" href="/admin/checkout">${icon("credit-card")} Checkout options</a><a href="/admin">${icon("gear")} Settings</a></aside>`;
 const adminTop = (title) =>
   `<header class="admin-top"><button class="admin-menu">${icon("bars")}</button><div><small>Uniform Kings /</small><b>${title}</b></div><div><button>${icon("bell")}</button><span class="avatar">A</span><span><b>Administration</b><small>Store management</small></span><button id="logout" class="admin-signout" title="Sign out">${icon("right-from-bracket")}</button></div></header>`;
-async function adminDashboard() {
-  if (!me || me.role === "customer") return authPage("login");
-  const d = await request("/admin/dashboard"); window.__dashboard = d;
-  return `<div class="admin-shell">${adminSide("dashboard")}<main>${adminTop("Dashboard")}<div class="admin-content"><div class="admin-heading"><div><h1>Business overview</h1><p>Live store performance and operations.</p></div><span>${icon("calendar")} ${new Date().toLocaleDateString("en-KE", { dateStyle: "long" })}</span></div><div class="stat-grid"><article><span>${icon("sack-dollar")}</span><small>Total sales</small><b>${money(d.stats.total_sales)}</b></article><article><span>${icon("cart-shopping")}</span><small>Total orders</small><b>${d.stats.total_orders}</b></article><article><span>${icon("clock")}</span><small>Pending orders</small><b>${d.stats.pending_orders}</b></article><article><span>${icon("triangle-exclamation")}</span><small>Low stock</small><b>${d.stats.low_stock}</b></article></div><div class="admin-panels"><section class="chart-card"><div><h3>Sales trend</h3><small>Paid orders over the last 14 days</small></div><canvas id="sales-chart"></canvas></section><section class="quick"><h3>Store snapshot</h3><div><span>${icon("users")} Customers</span><b>${d.stats.customers}</b></div><div><span>${icon("shirt")} Active products</span><b>${d.stats.products}</b></div><div><span>${icon("coins")} Today's sales</span><b>${money(d.stats.today_sales)}</b></div></section></div>${adminTable("Recent orders", d.recent, "orders")}</div></main></div>`;
-}
 function adminTable(title, data, type) {
   const product = type === "products";
   return `<section class="data-card"><div class="data-head"><div><h3>${title}</h3><small>${data.length} record${data.length === 1 ? "" : "s"}</small></div><label>${icon("magnifying-glass")}<input data-table-search placeholder="Search records"></label></div><div class="table-wrap"><table><thead><tr>${product ? "<th>Product</th><th>SKU</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th>" : "<th>Order</th><th>Customer</th><th>Date</th><th>Total</th><th>Payment</th><th>Status</th>"}</tr></thead><tbody>${data.map((x) => (product ? `<tr><td><b>${esc(x.name)}</b><small>${esc(x.school_name || "General catalogue")}</small></td><td>${esc(x.sku)}</td><td>${esc(x.category_name || "—")}</td><td>${money(x.price)}</td><td><b>${x.stock}</b></td><td><span class="status ${x.status}">${esc(x.status)}</span></td></tr>` : `<tr><td><b>${esc(x.order_number)}</b></td><td>${esc(x.customer_name)}<small>${esc(x.phone)}</small></td><td>${new Date(x.created_at).toLocaleDateString()}</td><td>${money(x.total)}</td><td><span class="status ${x.payment_status}">${esc(x.payment_status)}</span></td><td><span class="status">${esc(x.status.replaceAll("_", " "))}</span></td></tr>`)).join("") || `<tr><td colspan="6"><div class="empty">No records yet.</div></td></tr>`}</tbody></table></div></section>`;
@@ -861,11 +905,6 @@ function hardcodedHeader() {
   return `<header class="top"><div class="mini"><div>Quality uniforms. Confident futures.</div><div><a href="tel:${esc(config.contact_phone || "")}">Help & support</a></div></div><div class="head wrap"><button class="menu" aria-label="Open menu">${icon("bars")}</button><a class="brand" href="/"><img src="/logo.jpeg" alt="Uniform Kings"><span><b>UNIFORM KINGS</b><em>QUALITY UNIFORMS · PROUD FUTURES</em></span></a><form class="search" action="/shop"><input name="q" placeholder="Search uniforms or school" aria-label="Search"><button>${icon("magnifying-glass")}<span>Search</span></button></form><nav class="actions"><a href="${accountLink}">${icon("user")}<small>${me ? esc(me.name.split(" ")[0]) : "Sign in"}</small></a><a href="/cart">${icon("bag-shopping")}<small>Cart</small><b class="cart-count">${countCart()}</b></a></nav></div><nav class="nav"><div class="wrap"><a href="/">Home</a><a href="/shop">Shop all</a><a href="/shop?category=school-uniforms">School uniforms</a><a href="/shop?category=corporate-uniforms">Corporate</a><a href="/shop?category=sportswear">Sportswear</a><a href="/shop?category=shoes">Shoes</a><a href="/shop?category=accessories">Accessories</a><a href="/shop">Offers</a></div></nav></header><aside class="drawer"><button class="drawer-close">${icon("xmark")}</button><a href="/">Home</a><a href="/shop">Shop all uniforms</a><a href="/shop">Find a school</a>${me ? `<a href="${accountLink}">My account</a><a href="/account?section=orders">My orders</a><form id="drawer-logout"><button>Sign out</button></form>` : `<a href="/login">Sign in</a><a href="/register">Create account</a>`}<a href="/cart">My cart (${countCart()})</a></aside><div class="scrim"></div>`;
 }
 
-function header() {
-  const accountLink = me ? (me.role === "customer" ? "/account" : "/admin") : "/login";
-  const categoryLinks = (config.categories || []).map((category) => `<a href="/shop?category=${esc(category.slug)}">${esc(category.name)}</a>`).join("");
-  return `<header class="top"><div class="mini"><div>Quality uniforms. Confident futures.</div><div><a href="tel:${esc(config.contact_phone || "")}">Help & support</a></div></div><div class="head wrap"><button class="menu" aria-label="Open menu">${icon("bars")}</button><a class="brand" href="/"><img src="/logo.jpeg" alt="Uniform Kings"><span><b>UNIFORM KINGS</b><em>QUALITY UNIFORMS · PROUD FUTURES</em></span></a><form class="search" action="/shop"><input name="q" placeholder="Search uniforms or school" aria-label="Search"><button>${icon("magnifying-glass")}<span>Search</span></button></form><nav class="actions"><a href="${accountLink}">${icon("user")}<small>${me ? esc(me.name.split(" ")[0]) : "Sign in"}</small></a><a href="/cart">${icon("bag-shopping")}<small>Cart</small><b class="cart-count">${countCart()}</b></a></nav></div><nav class="nav"><div class="wrap"><a href="/">Home</a><a href="/shop">Shop all</a>${categoryLinks}<a href="/shop?offer=1">Offers</a></div></nav></header><aside class="drawer"><button class="drawer-close">${icon("xmark")}</button><a href="/">Home</a><a href="/shop">Shop all uniforms</a>${categoryLinks}<a href="/shop?offer=1">Offers</a><a href="/shop">Find a school</a>${me ? `<a href="${accountLink}">My account</a><a href="/account?section=orders">My orders</a><form id="drawer-logout"><button>Sign out</button></form>` : `<a href="/login">Sign in</a><a href="/register">Create account</a>`}<a href="/cart">My cart (${countCart()})</a></aside><div class="scrim"></div>`;
-}
 
 function numberForSchema() {
   const telephone = String(config.contact_phone || config.whatsapp_number || "").trim();
@@ -890,25 +929,7 @@ function setSeo({ title, description, path = location.pathname + location.search
   if (schema) { const script=document.createElement("script"); script.id="page-schema"; script.type="application/ld+json"; script.textContent=JSON.stringify(schema); document.head.append(script); }
 }
 
-function footer() {
-  const number = String(config.whatsapp_number || config.contact_phone || "").replace(/\D/g, "");
-  const whatsapp = number ? `https://wa.me/${number}?text=${encodeURIComponent("Hello Uniform Kings, I need assistance.")}` : "/about#contact";
-  return `<footer><div class="wrap foot"><div class="foot-brand"><a class="brand" href="/"><img src="/logo.jpeg" alt="Uniform Kings logo"><span><b>UNIFORM KINGS</b><em>QUALITY UNIFORMS · PROUD FUTURES</em></span></a><p>Quality schoolwear, shoes, sportswear and professional uniforms, delivered across Kenya.</p></div><div><h4>Shop</h4><a href="/shop">All uniforms</a><a href="/shop?category=school-uniforms">School uniforms</a><a href="/shop?category=shoes">School shoes</a><a href="/shop?offer=1">Current offers</a></div><div><h4>Customer care</h4><a href="/delivery">Delivery information</a><a href="/returns">Returns & exchanges</a><a href="/privacy">Privacy policy</a><a href="${whatsapp}" ${number ? 'target="_blank" rel="noopener"' : ""}>Contact us</a></div><div><h4>Uniform Kings</h4><a href="/about">About us</a><a href="/about#why-us">Why choose us</a><a href="/about#quality">Our quality</a><a href="/about#contact">Customer support</a></div></div><div class="copyright wrap"><span>© ${new Date().getFullYear()} Uniform Kings. All rights reserved.</span><span>Secure shopping · Customer privacy protected</span></div></footer><nav class="bottom"><a href="/">${icon("house")}<span>Home</span></a><a href="/shop">${icon("border-all")}<span>Shop</span></a><a href="/shop">${icon("school")}<span>Schools</span></a><a href="/cart">${icon("bag-shopping")}<span>Cart</span><b class="cart-count">${countCart()}</b></a></nav>`;
-}
 
-function informationPage(page) {
-  const number = String(config.whatsapp_number || config.contact_phone || "").replace(/\D/g, "");
-  const contact = number ? `https://wa.me/${number}?text=${encodeURIComponent("Hello Uniform Kings, I need assistance.")}` : `mailto:${config.contact_email || "admin@uniformkings.co.ke"}`;
-  const pages = {
-    about: ["About Uniform Kings", "Quality uniforms for schools, teams and workplaces in Kenya.", `<section id="why-us"><h2>Why choose us</h2><p>We make it easier to find the right uniform, select available sizes and colours, and order using approved checkout options.</p></section><section id="quality"><h2>Quality you can rely on</h2><p>Our catalogue is managed around real products, clear options and practical uniform needs for school and professional life.</p></section><section id="contact"><h2>Customer care</h2><p>Need product, size, delivery or order assistance? Talk directly to the Uniform Kings team.</p><a class="btn primary" href="${contact}" target="_blank" rel="noopener">Chat with us ${icon("comment-dots")}</a></section>`],
-    delivery: ["Delivery information", "Uniform delivery and collection information for Uniform Kings customers across Kenya.", `<h2>Delivery and collection</h2><p>Available delivery, school delivery, pickup and collection choices are displayed during checkout. Availability can depend on the destination and the selected products.</p><h2>Before placing an order</h2><p>Confirm the customer phone number, delivery location, product sizes and colours. Our team may contact you when clarification is required.</p><a class="btn primary" href="${contact}" target="_blank" rel="noopener">Ask about delivery</a>`],
-    returns: ["Returns and exchanges", "Uniform Kings returns and size exchange guidance for uniforms, shoes and accessories.", `<h2>Returns and exchanges</h2><p>Contact our team promptly if an item is unsuitable or the selected size is not right. Keep products unused, clean and in their original condition while your request is reviewed.</p><h2>Personalised products</h2><p>Items that have been branded, embroidered, altered or otherwise personalised may not qualify for an ordinary exchange unless they have a confirmed fault.</p><a class="btn primary" href="${contact}" target="_blank" rel="noopener">Request assistance</a>`],
-    privacy: ["Privacy policy", "How Uniform Kings handles account, order, delivery and payment information.", `<h2>Information we use</h2><p>We use the information customers provide to operate accounts, prepare orders, arrange delivery, process enabled checkout methods and provide customer support.</p><h2>Security and sharing</h2><p>We limit access to operational information and do not sell customer information. Payment services may process the information required to complete a selected transaction.</p><h2>Your choices</h2><p>Contact us to ask about your account information or request appropriate corrections.</p><a class="btn primary" href="${contact}" target="_blank" rel="noopener">Contact customer care</a>`],
-  };
-  const [title,description,content] = pages[page];
-  setSeo({ title:`${title} | Uniform Kings Kenya`, description, path:`/${page}` });
-  return `${header()}<main class="wrap information-page"><div class="crumb">Home / ${title}</div><header><span class="eyebrow">Uniform Kings customer care</span><h1>${title}</h1><p>${description}</p></header><article>${content}</article></main>${footer()}${chatWidget()}`;
-}
 
 async function legacyNewHome() {
   const d = await request("/catalog/home");
@@ -919,22 +940,6 @@ async function legacyNewHome() {
 
 function chatWidget() { return `<aside class="product-helper" id="product-helper"><button class="helper-toggle" aria-label="Open shopping helper">${icon("comment-dots")}</button><div class="helper-panel"><div><b>Uniform Kings assistant</b><button data-close-helper>${icon("xmark")}</button></div><p>Hello! Ask me about products, sizes, delivery, exchanges, payments or your order.</p><div class="helper-prompts"><button data-helper-question="How does delivery work?">Delivery</button><button data-helper-question="How do exchanges work?">Exchanges</button><button data-helper-question="How can I pay?">Payments</button></div><form id="helper-search"><input name="q" placeholder="Type your question"><button aria-label="Send question">${icon("paper-plane")}</button></form><div class="helper-results" aria-live="polite"></div></div></aside>`; }
 
-async function product(slug) {
-  const p = await request("/products/" + slug); window.__product = p;
-  const sizes = [...new Set(p.variants.map((v) => v.size).filter(Boolean))];
-  const colours = [...new Set(p.variants.map((v) => v.colour).filter(Boolean))];
-  const description = p.seo_description || p.short_description || `${p.name} from Uniform Kings. Choose available sizes and colours and order online in Kenya.`;
-  const primaryImage = p.images[0]?.image_path ? asset(p.images[0].image_path) : "/logo.jpeg";
-  setSeo({
-    title: `${p.seo_title || `${p.name}${p.school_name ? ` – ${p.school_name}` : ""}`} | Uniform Kings Kenya`,
-    description,
-    path:`/product/${p.slug}`,
-    image:primaryImage,
-    type:"product",
-    schema:{ "@context":"https://schema.org", "@type":"Product", name:p.name, description, image:p.images.map((image) => asset(image.image_path)), sku:p.sku, brand:{"@type":"Brand",name:p.brand || "Uniform Kings"}, category:p.product_type || p.category_name, material:p.material || undefined, audience:(p.gender || p.age_group) ? {"@type":"PeopleAudience",suggestedGender:p.gender || undefined,suggestedMinAge:p.age_group === "adult" ? 18 : undefined} : undefined, color:colours.join(", ") || undefined, size:sizes.join(", ") || undefined, offers:{"@type":"Offer",url:`${SITE_URL}/product/${p.slug}`,priceCurrency:"KES",price:Number(p.price),availability:+p.stock>0?"https://schema.org/InStock":"https://schema.org/OutOfStock",itemCondition:"https://schema.org/NewCondition",seller:{"@type":"Organization",name:"Uniform Kings"}} },
-  });
-  return `${header()}<main class="wrap product-page"><div class="crumb">Home / Shop / ${esc(p.name)}</div><div class="product-grid"><div class="gallery"><div class="main-photo">${p.images.length ? `<img id="main-product-image" src="${asset(p.images[0].image_path)}" alt="${esc(p.images[0].alt_text || p.name)}">` : `<span>${icon("shirt")}</span>`}</div><div class="thumbs">${p.images.map((x) => `<button type="button" data-product-image="${asset(x.image_path)}"><img src="${asset(x.image_path)}" alt="${esc(x.alt_text || p.name)}"></button>`).join("")}</div></div><section class="details"><span class="eyebrow">${esc(p.school_name || p.category_name || "Uniform Kings")}</span><h1>${esc(p.name)}</h1><div class="detail-price">${money(p.price)} ${p.compare_price ? `<del>${money(p.compare_price)}</del>` : ""}</div><p>${esc(p.short_description || "A quality uniform item from Uniform Kings.")}</p><form id="variant-add-form"><input name="quantity" type="hidden" value="1">${colours.length ? `<fieldset><legend>Colour <small>Choose one or more</small></legend><div class="option-boxes">${colours.map((colour) => `<button type="button" class="option-box" data-colour="${esc(colour)}">${esc(colour)}</button>`).join("")}</div></fieldset>` : ""}${sizes.length ? `<fieldset><legend>Size <small>Choose one or more</small></legend><div class="option-boxes">${sizes.map((size) => `<button type="button" class="option-box" data-size="${esc(size)}">${esc(size)}</button>`).join("")}</div></fieldset>` : ""}<div class="selected-options">Choose options to add them as separate cart items.</div><div class="buy-row"><input class="quantity-visible" name="quantity-visible" type="number" min="1" max="50" value="1"><button class="btn primary" ${p.variants.some((v) => v.stock > 0) ? "" : "disabled"}>${icon("bag-shopping")} Add selected options</button></div></form><div class="share"><b>Share this product</b><button data-share>${icon("share-nodes")} Share link</button></div><div class="assurances"><div>${icon("truck")}<span><b>Flexible delivery</b><small>Choose an available delivery or pickup method at checkout.</small></span></div><div>${icon("rotate-left")}<span><b>Exchange support</b><small>Contact our team promptly if the size is not right.</small></span></div></div></section></div><section class="description"><h2>Product details</h2><p>${esc(p.description || p.short_description || "More product information will be provided by the store team.")}</p></section></main>${footer()}${chatWidget()}`;
-}
 
 async function adminWalkins() {
   const products = await request("/admin/products");
@@ -1037,9 +1042,7 @@ document.addEventListener("submit", async (event) => {
   try {
     const fd = new FormData(form), body = Object.fromEntries(fd); body.is_featured = form.querySelector('[name="is_featured"]').checked; body.is_new = form.querySelector('[name="is_new"]').checked;
     await request(`/admin/products/${form.dataset.productId}`, { method:"PATCH", body:JSON.stringify(body) });
-    const sizes = String(fd.get("sizes") || "").split(",").map((x) => x.trim()).filter(Boolean), colours = String(fd.get("colours") || "").split(",").map((x) => x.trim()).filter(Boolean);
-    const variants = (sizes.length ? sizes : [""]).flatMap((size) => (colours.length ? colours : [""]).map((colour) => ({ size, colour })));
-    await request(`/admin/products/${form.dataset.productId}/variants`, { method:"PUT", body:JSON.stringify({ variants }) });
+    await request(`/admin/products/${form.dataset.productId}/variants`, { method:"PUT", body:JSON.stringify({ variants: variantsWithStock(form) }) });
     const selection=approvedImages(fd.getAll("images")); const images = new FormData(); selection.accepted.forEach((file) => images.append("images", file)); images.append("alt_text", fd.get("name"));
     if ([...images.keys()].some((key) => key === "images")) await request(`/admin/products/${form.dataset.productId}/images`, { method:"POST", body:images });
     await Promise.all([...window.__deletedProductImages].map((imageId)=>request(`/admin/products/${form.dataset.productId}/images/${imageId}`,{method:"DELETE"})));
@@ -1076,9 +1079,7 @@ document.addEventListener("submit", async (event) => {
   try {
     const body=Object.fromEntries(fd); body.is_featured=fd.has("is_featured"); body.is_new=fd.has("is_new"); delete body.images; delete body.sizes; delete body.colours;
     const saved=await request("/admin/products",{method:"POST",body:JSON.stringify(body)});
-    const values=(name)=>[...new Set(String(fd.get(name)||"").split(",").map((value)=>value.trim()).filter(Boolean))];
-    const sizes=values("sizes"), colours=values("colours"), variants=(sizes.length?sizes:[""]).flatMap((size)=>(colours.length?colours:[""]).map((colour)=>({size,colour})));
-    await request(`/admin/products/${saved.id}/variants`,{method:"POST",body:JSON.stringify({variants})});
+    await request(`/admin/products/${saved.id}/variants`,{method:"POST",body:JSON.stringify({variants:variantsWithStock(form)})});
     const selection=approvedImages(fd.getAll("images")); const images=new FormData(); selection.accepted.forEach((file)=>images.append("images",file)); images.append("alt_text",fd.get("name"));
     if([...images.keys()].some((key)=>key==="images"))await request(`/admin/products/${saved.id}/images`,{method:"POST",body:images});
     toast(selection.rejected.length?`Product saved. ${selection.rejected.join("; ")}. Other images uploaded successfully.`:"Product and options created.",selection.rejected.length?"error":"success"); setTimeout(()=>go("/admin/products"),selection.rejected.length?1400:0);
@@ -1097,8 +1098,8 @@ document.addEventListener("submit", async (event) => {
   event.preventDefault(); event.stopImmediatePropagation();
   const button = form.querySelector("#checkout-start"); button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Starting checkout…';
   try {
-    const cartSnapshot = getCart(); const body = Object.fromEntries(new FormData(form)); body.items = cartSnapshot.map((item) => ({ variant_id:item.variant_id, quantity:item.quantity }));
-    const result = await request("/orders", { method:"POST", body:JSON.stringify(body) }); saveCart([]);
+    const cartSnapshot = getCart(); const body = Object.fromEntries(new FormData(form)); body.items = cartSnapshot.map((item) => ({ variant_id:item.variant_id, quantity:item.quantity, personalisation:item.personalisation || "" }));
+    const result = await request("/orders", { method:"POST", body:JSON.stringify(body) }); saveCart([]); setStoredCoupon(null);
     let cfg = result.checkout_method.config_json; try { cfg=typeof cfg === "string" ? JSON.parse(cfg) : cfg || {}; } catch {}
     if (result.checkout_method.code === "whatsapp" && cfg.whatsapp_number) {
       const lines = cartSnapshot.map((item) => `• ${item.name} (${[item.size,item.colour].filter(Boolean).join(" / ")}) × ${item.quantity}`).join("\n");
@@ -1112,3 +1113,913 @@ document.addEventListener("submit", async (event) => {
     }
   } catch (error) { toast(error.message,"error"); button.disabled=false; button.textContent="Continue with selected option"; }
 }, true);
+
+/* ===================================================================
+   Storefront completion: schools, wishlist, reviews, packages,
+   coupons, tracking, bulk orders and the full customer account.
+   Functions declared here replace the earlier versions of the same
+   name, which is how this file has always layered its pages.
+   =================================================================== */
+
+const SAVED_KEY = "uniform-kings-saved";
+const COUPON_KEY = "uniform-kings-coupon";
+function savedItems() { try { return JSON.parse(localStorage.getItem(SAVED_KEY)) || []; } catch { return []; } }
+function setSavedItems(items) { localStorage.setItem(SAVED_KEY, JSON.stringify(items)); }
+function storedCoupon() { try { return JSON.parse(localStorage.getItem(COUPON_KEY)) || null; } catch { return null; } }
+function setStoredCoupon(value) { value ? localStorage.setItem(COUPON_KEY, JSON.stringify(value)) : localStorage.removeItem(COUPON_KEY); }
+function wishlistIds() { if (!window.__wishlistIds) window.__wishlistIds = new Set(); return window.__wishlistIds; }
+async function loadWishlist() {
+  if (!me) { window.__wishlistIds = new Set(); return wishlistIds(); }
+  try { window.__wishlistIds = new Set((await request("/wishlist")).map((item) => +item.id)); } catch {}
+  return wishlistIds();
+}
+function stars(rating, count) {
+  const value = Math.round(+rating || 0);
+  if (!+count) return "";
+  return `<span class="stars" title="${(+rating).toFixed(1)} out of 5">${[1,2,3,4,5].map((step) => `<i class="fa-${step <= value ? "solid" : "regular"} fa-star"></i>`).join("")}<small>(${count})</small></span>`;
+}
+function wishlistToggle(product) {
+  const saved = wishlistIds().has(+product.id);
+  return `<button type="button" class="wish-toggle${saved ? " on" : ""}" data-wish="${+product.id}" aria-label="${saved ? "Remove from" : "Add to"} wishlist" title="${saved ? "Saved to wishlist" : "Save to wishlist"}"><i class="fa-${saved ? "solid" : "regular"} fa-heart"></i></button>`;
+}
+
+function productCard(product) {
+  const images = String(product.image_paths || product.image_path || "").split("|").filter(Boolean);
+  const discount = +product.compare_price > +product.price ? Math.round((1 - +product.price / +product.compare_price) * 100) : 0;
+  const saving = discount ? +product.compare_price - +product.price : 0;
+  const sizes = String(product.size_list || "").split(",").filter(Boolean).slice(0, 5);
+  const inStock = +product.stock > 0;
+  return `<article class="product-card storefront-card"><a class="product-img" href="/product/${esc(product.slug)}"><div class="card-image-track">${images.length ? images.map((src) => `<img loading="lazy" src="${asset(src)}" alt="${esc(product.name)}">`).join("") : `<span>${icon("shirt")}</span>`}</div>${discount ? `<b class="pill offer-pill">-${discount}% · Save ${money(saving)}</b>` : product.is_new ? '<b class="pill">NEW</b>' : ""}</a>${wishlistToggle(product)}<div class="product-body">${product.school_name ? `<small class="card-school">${icon("school")} ${esc(product.school_name)}</small>` : product.category_name ? `<small class="card-school">${esc(product.category_name)}</small>` : ""}<a class="product-name" href="/product/${esc(product.slug)}">${esc(product.name)}</a>${stars(product.rating_average, product.rating_count)}${sizes.length ? `<div class="card-sizes">${sizes.map((size) => `<span>${esc(size)}</span>`).join("")}</div>` : ""}<div class="card-stock ${inStock ? "in" : "out"}">${inStock ? "In stock" : "Out of stock"}</div><div class="price"><span class="price-values">${discount ? `<del>${money(product.compare_price)}</del>` : ""}<b>${money(product.price)}</b></span></div><a class="btn add card-add" href="/product/${esc(product.slug)}">${icon("cart-plus")} Add to cart</a></div></article>`;
+}
+
+/* ---------- Header, footer and navigation ---------- */
+function header() {
+  const accountLink = me ? (me.role === "customer" ? "/account" : "/admin") : "/login";
+  const categoryLinks = (config.categories || []).map((category) => `<a href="/shop?category=${esc(category.slug)}">${esc(category.name)}</a>`).join("");
+  return `<header class="top"><div class="mini"><div>Quality uniforms. Confident futures.</div><div><a href="tel:${esc(config.contact_phone || "")}">Help & support</a><a href="/track">Track order</a></div></div><div class="head wrap"><button class="menu" aria-label="Open menu">${icon("bars")}</button><a class="brand" href="/"><img src="/logo.jpeg" alt="Uniform Kings"><span><b>UNIFORM KINGS</b><em>QUALITY UNIFORMS · PROUD FUTURES</em></span></a><form class="search" action="/shop"><input name="q" placeholder="Search uniforms, schools or product codes" aria-label="Search"><button>${icon("magnifying-glass")}<span>Search</span></button></form><nav class="actions"><a href="${accountLink}">${icon("user")}<small>${me ? esc(me.name.split(" ")[0]) : "Sign in"}</small></a><a href="/wishlist">${icon("heart")}<small>Wishlist</small></a><a href="/cart">${icon("bag-shopping")}<small>Cart</small><b class="cart-count">${countCart()}</b></a></nav></div><nav class="nav"><div class="wrap"><a href="/">Home</a><a href="/shop">Shop all</a>${categoryLinks}<a href="/schools">Schools</a><a href="/packages">Uniform sets</a><a href="/shop?new=1">New arrivals</a><a href="/shop?offer=1">Offers</a><a href="/bulk-orders">Bulk orders</a><a href="/contact">Contact</a></div></nav></header><aside class="drawer"><button class="drawer-close">${icon("xmark")}</button><a href="/">Home</a><a href="/shop">Shop all uniforms</a>${categoryLinks}<a href="/schools">Find your school</a><a href="/packages">Complete uniform sets</a><a href="/shop?offer=1">Offers</a><a href="/wishlist">My wishlist</a>${me ? `<a href="${accountLink}">My account</a><a href="/account?section=orders">My orders</a>` : `<a href="/login">Sign in</a><a href="/register">Create account</a>`}<a href="/track">Track an order</a><a href="/bulk-orders">Bulk & corporate orders</a><a href="/contact">Contact us</a><a href="/about">About us</a><a href="/cart">My cart (${countCart()})</a>${me ? '<form id="drawer-logout"><button>Sign out</button></form>' : ""}</aside><div class="scrim"></div>`;
+}
+
+function footer() {
+  const number = String(config.whatsapp_number || config.contact_phone || "").replace(/\D/g, "");
+  const whatsapp = number ? `https://wa.me/${number}?text=${encodeURIComponent("Hello Uniform Kings, I need assistance.")}` : "/contact";
+  return `<footer><div class="wrap foot"><div class="foot-brand"><a class="brand" href="/"><img src="/logo.jpeg" alt="Uniform Kings logo"><span><b>UNIFORM KINGS</b><em>QUALITY UNIFORMS · PROUD FUTURES</em></span></a><p>Quality schoolwear, shoes, sportswear and professional uniforms, delivered across Kenya.</p><form id="newsletter-form" class="newsletter"><label>Get new stock and term offers<input name="email" type="email" required placeholder="Your email address"></label><button class="btn primary">Subscribe</button></form><div class="socials"><a href="https://facebook.com" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook-f"></i></a><a href="https://instagram.com" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a><a href="https://x.com" target="_blank" rel="noopener" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>${number ? `<a href="${whatsapp}" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>` : ""}</div></div><div><h4>Uniform Kings</h4><a href="/about">About us</a><a href="/about#story">Our story</a><a href="/schools">School partnerships</a><a href="/bulk-orders">Corporate orders</a><a href="/contact">Careers</a></div><div><h4>Customer service</h4><a href="/contact">Contact us</a><a href="/delivery">Delivery information</a><a href="/returns">Returns & exchanges</a><a href="/size-guide">Size guide</a><a href="/faq">Frequently asked questions</a><a href="/track">Track order</a></div><div><h4>Shop</h4><a href="/shop?category=school-uniforms">School uniforms</a><a href="/shop?category=corporate-uniforms">Corporate uniforms</a><a href="/shop?category=sportswear">Sportswear</a><a href="/shop?category=shoes">Shoes</a><a href="/shop?category=accessories">Accessories</a><a href="/shop?offer=1">Offers</a></div><div><h4>Contact</h4>${config.contact_phone ? `<a href="tel:${esc(config.contact_phone)}">${icon("phone")} ${esc(config.contact_phone)}</a>` : ""}${number ? `<a href="${whatsapp}" target="_blank" rel="noopener">${icon("comment-dots")} WhatsApp us</a>` : ""}${config.contact_email ? `<a href="mailto:${esc(config.contact_email)}">${icon("envelope")} ${esc(config.contact_email)}</a>` : ""}<span>${icon("location-dot")} Nairobi, Kenya</span><span>${icon("clock")} Mon–Sat, 8:30am – 6:00pm</span></div></div><div class="pay-row wrap"><span>We accept</span><b>M-Pesa</b><b>Visa</b><b>Mastercard</b><b>Bank transfer</b><b>Cash on delivery</b></div><div class="copyright wrap"><span>© ${new Date().getFullYear()} Uniform Kings. All rights reserved.</span><span><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms and conditions</a> · <a href="/refunds">Refund policy</a></span></div></footer><nav class="bottom"><a href="/">${icon("house")}<span>Home</span></a><a href="/shop">${icon("border-all")}<span>Shop</span></a><a href="/schools">${icon("school")}<span>Schools</span></a><a href="/wishlist">${icon("heart")}<span>Wishlist</span></a><a href="/cart">${icon("bag-shopping")}<span>Cart</span><b class="cart-count">${countCart()}</b></a></nav>${whatsappFloat()}`;
+}
+
+function whatsappFloat() {
+  const number = String(config.whatsapp_number || config.contact_phone || "").replace(/\D/g, "");
+  if (!number) return "";
+  let message = "Hello Uniform Kings, I need assistance.";
+  const product = window.__product;
+  if (location.pathname.startsWith("/product/") && product) message = `Hello Uniform Kings, I am interested in ${product.name} (${product.sku}).`;
+  if (location.pathname === "/track" && new URLSearchParams(location.search).get("order")) message = `Hello Uniform Kings, I need help with order ${new URLSearchParams(location.search).get("order")}.`;
+  return `<a class="wa-float" href="https://wa.me/${number}?text=${encodeURIComponent(message)}" target="_blank" rel="noopener" aria-label="Chat on WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>`;
+}
+
+/* ---------- Information pages ---------- */
+function informationPage(page) {
+  const number = String(config.whatsapp_number || config.contact_phone || "").replace(/\D/g, "");
+  const contact = number ? `https://wa.me/${number}?text=${encodeURIComponent("Hello Uniform Kings, I need assistance.")}` : `mailto:${config.contact_email || "admin@uniformkings.co.ke"}`;
+  const pages = {
+    about: ["About Uniform Kings", "Quality uniforms for schools, teams and workplaces in Kenya.", `<section id="story"><h2>Our story</h2><p>Uniform Kings was built to take the guesswork out of buying uniforms. Parents, schools and workplaces should be able to find the right item, in the right colour and the right size, without walking from shop to shop.</p></section><section id="why-us"><h2>Why choose us</h2><ul class="tick-list"><li>Quality materials made for daily wear</li><li>Correct school colours and approved items</li><li>Easy size selection and size guidance</li><li>Secure checkout with M-Pesa and other options</li><li>Countrywide delivery and shop collection</li><li>School-approved uniform sets</li><li>Straightforward exchanges</li><li>Bulk and corporate orders</li></ul></section><section id="quality"><h2>Quality you can rely on</h2><p>Every item in the catalogue is described with its real colours, sizes and fabric so that what arrives is what you expected.</p></section><section id="contact"><h2>Customer care</h2><p>Need product, size, delivery or order assistance? Talk directly to the Uniform Kings team.</p><a class="btn primary" href="${contact}" target="_blank" rel="noopener">Chat with us ${icon("comment-dots")}</a></section>`],
+    delivery: ["Delivery information", "Uniform delivery, school delivery and shop collection across Kenya.", `<h2>Delivery and collection</h2><p>Home delivery, school delivery, courier pickup points and shop collection are offered at checkout. The delivery fee is calculated from the zone you select, and larger orders can qualify for free delivery.</p><h2>Delivery times</h2><p>Nairobi orders are usually delivered within one to two working days. Orders to other counties travel by courier and typically arrive within two to four working days.</p><h2>Before placing an order</h2><p>Confirm the phone number, delivery location, sizes and colours. Our team may call you if anything needs to be clarified.</p><a class="btn primary" href="/track">Track an order ${icon("truck-fast")}</a>`],
+    returns: ["Returns and exchanges", "How to exchange a uniform size or return an item to Uniform Kings.", `<h2>Exchanges</h2><p>If a size is not right, request an exchange from your account within 7 days of delivery. The item must be unworn, unwashed and in its original packaging with tags attached.</p><h2>Returns</h2><p>Unworn items in a resalable condition can be returned within 7 days. Refunds are made using the original payment method once the item has been received and checked.</p><h2>Personalised items</h2><p>Items with embroidery, printed names, admission numbers or a school badge cannot be returned or exchanged unless they are faulty or were supplied incorrectly.</p><h2>How to request</h2><p>Sign in, open <b>My account → Returns and exchanges</b>, choose the order and tell us what needs to change. You can attach a photo. Our team replies with the next step.</p><a class="btn primary" href="/account?section=returns">Start a request ${icon("rotate-left")}</a>`],
+    privacy: ["Privacy policy", "How Uniform Kings handles account, order, delivery and payment information.", `<h2>Information we use</h2><p>We use the information customers provide to operate accounts, prepare orders, arrange delivery, process enabled checkout methods and provide customer support.</p><h2>Security and sharing</h2><p>We limit access to operational information and do not sell customer information. Payment services may process the information required to complete a selected transaction. Passwords are stored only as irreversible hashes and the site is served over HTTPS.</p><h2>Your choices</h2><p>Contact us to ask about your account information, request corrections, or unsubscribe from our newsletter at any time.</p><a class="btn primary" href="/contact">Contact customer care</a>`],
+    terms: ["Terms and conditions", "The terms that apply when you shop with Uniform Kings.", `<h2>Using this website</h2><p>By placing an order you confirm that the details you provide are accurate and that you are authorised to use the payment method selected.</p><h2>Prices and availability</h2><p>Prices are shown in Kenyan Shillings and include any stated discounts. Stock is held for an order once payment is confirmed. If an item becomes unavailable we will contact you to arrange a replacement or a refund.</p><h2>Orders and payment</h2><p>An order is accepted when payment is confirmed or, for pay-on-collection and cash-on-delivery orders, when our team confirms it with you. We may decline an order where the details cannot be verified.</p><h2>Delivery</h2><p>Delivery times are estimates. We are not responsible for delays caused by incorrect delivery details.</p><h2>Personalisation</h2><p>Names, admission numbers, badges and logos are produced exactly as supplied at checkout, so please check the spelling before ordering.</p><a class="btn primary" href="/contact">Ask a question</a>`],
+    refunds: ["Refund policy", "When and how Uniform Kings issues refunds.", `<h2>When a refund applies</h2><p>Refunds are issued for approved returns, for orders cancelled before dispatch, and for items that cannot be supplied.</p><h2>How refunds are made</h2><p>Refunds go back to the original payment method. M-Pesa refunds are normally completed within three working days of approval; bank and card refunds can take up to ten working days depending on the provider.</p><h2>Deductions</h2><p>Delivery charges are refunded only where the return is caused by a fault or an incorrect item being supplied.</p><h2>Non-refundable items</h2><p>Personalised uniform items are non-refundable unless faulty or supplied incorrectly.</p><a class="btn primary" href="/account?section=returns">Request a refund</a>`],
+  };
+  const [title, description, body] = pages[page] || pages.about;
+  setSeo({ title: `${title} | Uniform Kings Kenya`, description, path: `/${page}` });
+  return `${header()}<main class="wrap info-page"><div class="crumb">Home / ${esc(title)}</div><h1>${esc(title)}</h1><p class="info-lead">${esc(description)}</p>${body}</main>${footer()}`;
+}
+
+function sizeGuidePage() {
+  setSeo({ title: "School Uniform Size Guide | Uniform Kings Kenya", description: "Age, clothing and shoe size guidance to help you choose the right school or corporate uniform size.", path: "/size-guide" });
+  const ageRows = [["Age 3–4","98–104 cm","53 cm","Reception"],["Age 5–6","110–116 cm","57 cm","Grade 1"],["Age 7–8","122–128 cm","61 cm","Grade 2–3"],["Age 9–10","134–140 cm","65 cm","Grade 4–5"],["Age 11–12","146–152 cm","69 cm","Grade 6–7"],["Age 13–14","158–164 cm","73 cm","Grade 8–9"]];
+  const adultRows = [["Small","36–38 in","71–76 cm"],["Medium","39–41 in","79–84 cm"],["Large","42–44 in","86–91 cm"],["Extra Large","45–47 in","94–99 cm"],["2XL","48–50 in","102–107 cm"]];
+  const shoeRows = [["UK 10","28","17.8 cm"],["UK 11","29","18.5 cm"],["UK 12","30","19.4 cm"],["UK 13","32","20.3 cm"],["UK 1","33","21.0 cm"],["UK 2","34","21.6 cm"],["UK 3","35","22.5 cm"],["UK 4","36","23.1 cm"],["UK 5","38","24.0 cm"],["UK 6","39","24.8 cm"]];
+  return `${header()}<main class="wrap info-page size-guide"><div class="crumb">Home / Size guide</div><h1>Uniform size guide</h1><p class="info-lead">Measure once and order with confidence. If a child is between two sizes, choose the larger one so the uniform lasts the school year.</p>
+  <section><h2>How to measure</h2><ul class="tick-list"><li><b>Height</b> — stand against a wall without shoes and measure to the top of the head.</li><li><b>Chest</b> — measure around the fullest part, keeping the tape level.</li><li><b>Waist</b> — measure where the trousers or skirt will sit, not at the hips.</li><li><b>Foot</b> — stand on paper, mark the heel and longest toe, then measure between the marks.</li></ul></section>
+  <section><h2>Children's sizes</h2><div class="table-wrap"><table><thead><tr><th>Size</th><th>Height</th><th>Chest</th><th>Typical class</th></tr></thead><tbody>${ageRows.map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
+  <section><h2>Adult and staff sizes</h2><div class="table-wrap"><table><thead><tr><th>Size</th><th>Chest</th><th>Waist</th></tr></thead><tbody>${adultRows.map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
+  <section><h2>Shoe sizes</h2><div class="table-wrap"><table><thead><tr><th>UK</th><th>EU</th><th>Foot length</th></tr></thead><tbody>${shoeRows.map((row) => `<tr>${row.map((cell) => `<td>${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>
+  <section><h2>Still not sure?</h2><p>Send us the child's age, height and current size and our team will recommend the right fit.</p><a class="btn primary" href="/contact">Ask for a size recommendation</a></section></main>${footer()}`;
+}
+
+function faqPage() {
+  setSeo({ title: "Frequently Asked Questions | Uniform Kings Kenya", description: "Answers about ordering school uniforms online, sizes, delivery, payment, exchanges and bulk orders in Kenya.", path: "/faq" });
+  const faqs = [
+    ["How do I find my child's school uniform?", "Open the Schools page, search for the school by name or filter by county and school type, then open the school page to see only the items approved for that school."],
+    ["What sizes do you stock?", "Children's sizes run from Age 3–4 to Age 13–14, and adult uniforms run from Small to 2XL, with waist and shoe sizes where they apply. The size guide explains how to measure."],
+    ["How do I pay?", "You can pay with M-Pesa, a card, a bank transfer, cash on delivery in approved areas, or on collection at the shop. Schools and companies can also be invoiced."],
+    ["How long does delivery take?", "Nairobi deliveries usually arrive within one to two working days. Other counties are delivered by courier within two to four working days."],
+    ["Can I collect my order instead?", "Yes. Choose shop collection or a pickup point at checkout and we will tell you when the order is ready."],
+    ["Can I exchange a size?", "Yes. Unworn items with tags can be exchanged within 7 days. Request the exchange from My account → Returns and exchanges."],
+    ["Do you add names or badges?", "Selected items can carry a student name, admission number, school badge or company logo. Any personalisation cost is shown before you add the item to the cart."],
+    ["Do you supply schools and companies?", "Yes. Use the bulk orders page to request a quotation and our team will reply with pricing, branding options and delivery dates."],
+  ];
+  return `${header()}<main class="wrap info-page"><div class="crumb">Home / FAQ</div><h1>Frequently asked questions</h1><p class="info-lead">Quick answers about ordering uniforms from Uniform Kings.</p><div class="faq-list">${faqs.map(([question, answer]) => `<details><summary>${esc(question)}</summary><p>${esc(answer)}</p></details>`).join("")}</div><section><h2>Still need help?</h2><a class="btn primary" href="/contact">Contact our team</a></section></main>${footer()}`;
+}
+
+function contactPage() {
+  setSeo({ title: "Contact Uniform Kings | Uniform Shop in Kenya", description: "Call, WhatsApp, email or message Uniform Kings for uniform, size, delivery and order support in Kenya.", path: "/contact" });
+  const number = String(config.whatsapp_number || config.contact_phone || "").replace(/\D/g, "");
+  return `${header()}<main class="wrap info-page contact-page"><div class="crumb">Home / Contact us</div><h1>Contact Uniform Kings</h1><p class="info-lead">Our team answers uniform, size, delivery and order questions during shop hours.</p><div class="contact-grid"><form id="contact-form"><div class="form-grid"><label>Your name<input name="name" required value="${esc(me?.name || "")}"></label><label>Email address<input type="email" name="email" required value="${esc(me?.email || "")}"></label><label>Phone number<input name="phone" placeholder="e.g. 0712 345 678"></label><label>Subject<input name="subject" placeholder="Order, sizes, delivery…"></label><label class="full">Message<textarea name="message" rows="6" required></textarea></label></div><button class="btn primary">Send message</button></form><aside class="contact-aside"><h2>Other ways to reach us</h2>${config.contact_phone ? `<a href="tel:${esc(config.contact_phone)}">${icon("phone")} ${esc(config.contact_phone)}</a>` : ""}${number ? `<a href="https://wa.me/${number}" target="_blank" rel="noopener">${icon("comment-dots")} WhatsApp</a>` : ""}${config.contact_email ? `<a href="mailto:${esc(config.contact_email)}">${icon("envelope")} ${esc(config.contact_email)}</a>` : ""}<p>${icon("location-dot")} Nairobi, Kenya</p><p>${icon("clock")} Monday to Saturday, 8:30am – 6:00pm</p><h2>Looking for something else?</h2><a href="/track">Track an order</a><a href="/bulk-orders">Request a bulk quotation</a><a href="/faq">Read the FAQ</a></aside></div></main>${footer()}`;
+}
+
+/* ---------- Schools ---------- */
+function recentSchools(slug, name) {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem("uniform-kings-schools")) || []; } catch {}
+  if (slug) {
+    list = [{ slug, name }, ...list.filter((item) => item.slug !== slug)].slice(0, 6);
+    localStorage.setItem("uniform-kings-schools", JSON.stringify(list));
+  }
+  return list;
+}
+
+async function schoolsPage() {
+  const sp = new URLSearchParams(location.search);
+  const data = await request("/schools?" + new URLSearchParams([...sp].filter(([key]) => ["q", "location", "type"].includes(key))));
+  const recent = recentSchools();
+  setSeo({ title: "Find Your School | School Uniforms in Kenya | Uniform Kings", description: "Search for your school and see every approved uniform item, from shirts and sweaters to shoes, sportswear and accessories.", path: "/schools" });
+  const popular = data.schools.filter((school) => school.is_featured).slice(0, 8);
+  return `${header()}<main class="wrap schools-page"><div class="crumb">Home / Schools</div>
+  <section class="school-hero"><span class="eyebrow">Find your school</span><h1>Every approved uniform, in one place</h1><p>Search for a school and open its page to see only the items that school approves — in the right colours, sizes and designs.</p>
+  <form class="school-search" action="/schools"><label class="grow">${icon("magnifying-glass")}<input name="q" value="${esc(sp.get("q") || "")}" placeholder="Type a school name, e.g. Greenfield Academy"></label><label><select name="location"><option value="">All locations</option>${data.locations.map((item) => `<option ${sp.get("location") === item ? "selected" : ""}>${esc(item)}</option>`).join("")}</select></label><label><select name="type"><option value="">All school types</option>${data.types.map((item) => `<option ${sp.get("type") === item ? "selected" : ""}>${esc(item)}</option>`).join("")}</select></label><button class="btn primary">Search schools</button></form></section>
+  ${recent.length ? `<section class="school-strip"><h2>Recently viewed</h2><div class="chips">${recent.map((item) => `<a href="/school/${esc(item.slug)}">${icon("clock-rotate-left")} ${esc(item.name)}</a>`).join("")}</div></section>` : ""}
+  ${popular.length && !sp.get("q") ? `<section class="school-strip"><h2>Popular schools</h2><div class="chips">${popular.map((school) => `<a href="/school/${esc(school.slug)}">${icon("star")} ${esc(school.name)}</a>`).join("")}</div></section>` : ""}
+  <section class="section"><div class="section-head"><div><span class="eyebrow">${data.schools.length} school${data.schools.length === 1 ? "" : "s"}</span><h2>All schools</h2></div></div>
+  <div class="school-cards">${data.schools.length ? data.schools.map((school) => `<article class="school-card"><div class="school-logo">${school.logo_path ? `<img loading="lazy" src="${asset(school.logo_path)}" alt="${esc(school.name)} logo">` : icon("school")}</div><div><b>${esc(school.name)}</b><small>${icon("location-dot")} ${esc(school.location || "Kenya")}${school.school_type ? ` · ${esc(school.school_type)}` : ""}</small><span class="school-count">${school.product_count} uniform item${+school.product_count === 1 ? "" : "s"}</span></div><a class="btn ghost" href="/school/${esc(school.slug)}">View uniform</a></article>`).join("") : '<div class="empty wide">No schools match that search yet. Try another name or ask us to add your school.</div>'}</div></section>
+  <section class="school-cta"><h2>Is your school missing?</h2><p>Tell us the school name and we will set up its uniform page.</p><a class="btn primary" href="/contact">Request a school page</a></section></main>${footer()}`;
+}
+
+async function schoolPage(slug) {
+  const data = await request("/schools/" + encodeURIComponent(slug));
+  const { school, products, packages } = data;
+  recentSchools(school.slug, school.name);
+  setSeo({
+    title: `${school.name} Uniform | Buy Online | Uniform Kings Kenya`,
+    description: `Shop approved ${school.name} uniform items${school.location ? ` in ${school.location}` : ""}: shirts, sweaters, trousers, skirts, shoes, sportswear and accessories.`,
+    path: `/school/${school.slug}`,
+    image: school.logo_path ? asset(school.logo_path) : "/logo.jpeg",
+    schema: { "@context": "https://schema.org", "@type": "School", name: school.name, address: school.location ? { "@type": "PostalAddress", addressLocality: school.location, addressCountry: "KE" } : undefined, description: school.description || undefined },
+  });
+  const groups = {};
+  for (const item of products) (groups[item.category_name || "Other uniform items"] ||= []).push(item);
+  const sections = [
+    ["Boys' uniform", products.filter((item) => /boy|male/i.test(item.gender || ""))],
+    ["Girls' uniform", products.filter((item) => /girl|female/i.test(item.gender || ""))],
+    ["Sports uniform", products.filter((item) => /sport|pe |track|athletic/i.test(`${item.category_name} ${item.name}`))],
+    ["Accessories", products.filter((item) => /accessor|bag|sock|tie|belt/i.test(`${item.category_name} ${item.name}`))],
+  ].filter(([, list]) => list.length);
+  return `${header()}<main class="wrap school-page"><div class="crumb"><a href="/">Home</a> / <a href="/schools">Schools</a> / ${esc(school.name)}</div>
+  <header class="school-banner"><div class="school-logo big">${school.logo_path ? `<img src="${asset(school.logo_path)}" alt="${esc(school.name)} logo">` : icon("school")}</div><div><span class="eyebrow">School uniform</span><h1>${esc(school.name)}</h1><p>${icon("location-dot")} ${esc(school.location || "Kenya")}${school.school_type ? ` · ${esc(school.school_type)}` : ""}</p>${school.description ? `<p class="school-about">${esc(school.description)}</p>` : ""}<span class="approved-badge">${icon("circle-check")} School-approved items</span></div></header>
+  ${school.announcement ? `<div class="school-announcement">${icon("bullhorn")} ${esc(school.announcement)}</div>` : ""}
+  ${school.uniform_requirements ? `<section class="requirements"><h2>Uniform requirements</h2><p>${esc(school.uniform_requirements)}</p></section>` : ""}
+  ${packages.length ? `<section class="section"><div class="section-head"><div><span class="eyebrow">Save time</span><h2>Complete uniform sets</h2></div></div><div class="package-cards">${packages.map((pack) => `<a class="package-card" href="/package/${esc(pack.slug)}"><b>${esc(pack.name)}</b><small>${esc(pack.description || "A full uniform set ready to order.")}</small>${+pack.discount_percent ? `<span class="pill">Save ${(+pack.discount_percent).toFixed(0)}%</span>` : ""}<span class="btn ghost">Build this set</span></a>`).join("")}</div></section>` : ""}
+  ${sections.map(([title, list]) => `<section class="section"><div class="section-head"><div><h2>${esc(title)}</h2></div></div><div class="products">${list.map(productCard).join("")}</div></section>`).join("")}
+  <section class="section"><div class="section-head"><div><span class="eyebrow">${products.length} item${products.length === 1 ? "" : "s"}</span><h2>All ${esc(school.name)} uniform</h2></div></div>
+  ${Object.entries(groups).length ? Object.entries(groups).map(([name, list]) => `<h3 class="group-head">${esc(name)}</h3><div class="products">${list.map(productCard).join("")}</div>`).join("") : '<div class="empty wide">Uniform items for this school are being added. Contact us and we will help you order.</div>'}</section>
+  ${school.contact_person || school.contact_phone ? `<section class="school-cta"><h2>School contact</h2><p>${esc(school.contact_person || "")}${school.contact_phone ? ` · ${esc(school.contact_phone)}` : ""}</p></section>` : ""}
+  </main>${footer()}`;
+}
+
+/* ---------- Complete uniform sets ---------- */
+async function packagesPage() {
+  const packages = await request("/packages");
+  setSeo({ title: "Complete School Uniform Sets | Uniform Kings Kenya", description: "Buy a full school uniform package in one order: shirts, shorts or skirts, a sweater, a tie, socks and a tracksuit.", path: "/packages" });
+  return `${header()}<main class="wrap info-page"><div class="crumb">Home / Uniform sets</div><h1>Complete uniform sets</h1><p class="info-lead">Order everything for the new term at once. Choose the size for each item before adding the set to your cart.</p><div class="package-cards">${packages.length ? packages.map((pack) => `<a class="package-card" href="/package/${esc(pack.slug)}"><b>${esc(pack.name)}</b>${pack.school_name ? `<em>${icon("school")} ${esc(pack.school_name)}</em>` : ""}<small>${esc(pack.description || "A full uniform set ready to order.")}</small><span>${pack.item_count} item${+pack.item_count === 1 ? "" : "s"}</span>${+pack.discount_percent ? `<span class="pill">Save ${(+pack.discount_percent).toFixed(0)}%</span>` : ""}<span class="btn ghost">Build this set</span></a>`).join("") : '<div class="empty wide">Uniform sets will appear here as soon as the store publishes them.</div>'}</div></main>${footer()}`;
+}
+
+async function packagePage(slug) {
+  const pack = await request("/packages/" + encodeURIComponent(slug));
+  window.__package = pack;
+  const total = pack.items.reduce((sum, item) => sum + +item.price * item.quantity, 0);
+  const discounted = total * (1 - +pack.discount_percent / 100);
+  setSeo({ title: `${pack.name} | Uniform Kings Kenya`, description: pack.description || `Build the ${pack.name} uniform set and choose a size for every item.`, path: `/package/${pack.slug}` });
+  return `${header()}<main class="wrap info-page package-page"><div class="crumb"><a href="/">Home</a> / <a href="/packages">Uniform sets</a> / ${esc(pack.name)}</div><h1>${esc(pack.name)}</h1>${pack.school_name ? `<p class="info-lead">${icon("school")} Approved for <a href="/school/${esc(pack.school_slug)}">${esc(pack.school_name)}</a></p>` : ""}${pack.description ? `<p class="info-lead">${esc(pack.description)}</p>` : ""}
+  <form id="package-form" class="package-builder">${pack.items.map((item, index) => `<div class="package-row"><div class="package-thumb">${item.image_path ? `<img src="${asset(item.image_path)}" alt="${esc(item.name)}">` : icon("shirt")}</div><div><b>${esc(item.name)}</b><small>${item.quantity} × ${money(item.price)}</small></div><label>Size and colour<select name="variant-${index}" data-product="${item.id}" required><option value="">Choose an option</option>${item.variants.map((variant) => `<option value="${variant.id}" ${variant.stock < 1 ? "disabled" : ""}>${esc([variant.size, variant.colour].filter(Boolean).join(" · ") || "Standard")}${variant.stock < 1 ? " — out of stock" : ""}</option>`).join("")}</select></label><label class="qty-label">Quantity<input type="number" name="qty-${index}" min="1" max="20" value="${item.quantity}"></label></div>`).join("")}
+  <div class="package-total"><div><span>Set total</span><b>${money(discounted)}</b>${+pack.discount_percent ? `<del>${money(total)}</del>` : ""}</div><button class="btn primary">${icon("bag-shopping")} Add the whole set to my cart</button></div></form></main>${footer()}`;
+}
+
+/* ---------- Wishlist ---------- */
+async function wishlistPage() {
+  setSeo({ title: "My Wishlist | Uniform Kings", description: "Uniform items you have saved for later.", path: "/wishlist", robots: "noindex,nofollow" });
+  if (!me) return `${header()}<main class="wrap info-page"><div class="crumb">Home / Wishlist</div><h1>Your wishlist</h1><p class="info-lead">Sign in to save uniform items and find them on any device.</p><a class="btn primary" href="/login">Sign in</a> <a class="btn ghost" href="/register">Create an account</a></main>${footer()}`;
+  const items = await request("/wishlist");
+  window.__wishlistIds = new Set(items.map((item) => +item.id));
+  return `${header()}<main class="wrap info-page"><div class="crumb">Home / Wishlist</div><h1>Your wishlist</h1><p class="info-lead">${items.length} saved item${items.length === 1 ? "" : "s"}.</p>${items.length ? `<div class="products">${items.map(productCard).join("")}</div>` : `<div class="empty-cart">${icon("heart")}<h2>Nothing saved yet</h2><p>Tap the heart on any product to keep it here.</p><a class="btn primary" href="/shop">Browse uniforms</a></div>`}</main>${footer()}`;
+}
+
+/* ---------- Order tracking ---------- */
+function trackPage() {
+  const number = new URLSearchParams(location.search).get("order") || "";
+  setSeo({ title: "Track Your Order | Uniform Kings Kenya", description: "Enter your order number to see the current status of your Uniform Kings order.", path: "/track" });
+  return `${header()}<main class="wrap info-page track-page"><div class="crumb">Home / Track order</div><h1>Track your order</h1><p class="info-lead">Enter your order number together with the phone number or email used when ordering.</p><form id="track-form" class="track-form"><label>Order number<input name="order_number" required placeholder="UK-000000-XXXXXX" value="${esc(number)}"></label><label>Phone number or email<input name="contact" required placeholder="0712 345 678"></label><button class="btn primary">${icon("truck-fast")} Track order</button></form><div id="track-result" aria-live="polite"></div>${me ? '<p class="info-lead">Signed in? Your full order history is in <a href="/account?section=orders">My orders</a>.</p>' : ""}</main>${footer()}`;
+}
+
+function trackTimeline(order) {
+  const steps = [["pending_payment","Order placed"],["paid","Payment confirmed"],["processing","Being prepared"],["ready_dispatch","Ready for dispatch"],["dispatched","On the way"],["delivered","Delivered"],["completed","Completed"]];
+  const labels = { pending_payment:"Pending payment", paid:"Paid", processing:"Processing", awaiting_personalisation:"Awaiting personalisation", ready_dispatch:"Ready for dispatch", dispatched:"Dispatched", ready_pickup:"Ready for pickup", delivered:"Delivered", completed:"Completed", cancelled:"Cancelled", refunded:"Refunded" };
+  const reached = steps.findIndex(([key]) => key === order.status);
+  const cancelled = ["cancelled", "refunded"].includes(order.status);
+  const placed = new Date(order.created_at);
+  const estimate = new Date(placed.getTime() + 3 * 86400000);
+  return `<section class="track-card"><div class="track-head"><div><span class="eyebrow">Order</span><h2>${esc(order.order_number)}</h2></div><span class="status-pill ${cancelled ? "bad" : "good"}">${esc(labels[order.status] || order.status)}</span></div>
+  <div class="track-meta"><div><span>Payment</span><b>${esc(order.payment_status)}</b></div><div><span>Delivery</span><b>${esc(order.delivery_method || "To be confirmed")}</b></div><div><span>Destination</span><b>${esc([order.town, order.county].filter(Boolean).join(", ") || order.pickup_location || "—")}</b></div><div><span>Total</span><b>${money(order.total)}</b></div><div><span>Placed</span><b>${placed.toLocaleDateString("en-KE")}</b></div><div><span>Estimated arrival</span><b>${cancelled ? "—" : estimate.toLocaleDateString("en-KE")}</b></div></div>
+  ${cancelled ? "" : `<ol class="track-steps">${steps.map(([key, label], index) => `<li class="${index <= reached ? "done" : ""}">${icon(index <= reached ? "circle-check" : "circle")}<span>${esc(label)}</span></li>`).join("")}</ol>`}
+  ${order.tracking_note ? `<p class="track-note">${icon("circle-info")} ${esc(order.tracking_note)}</p>` : ""}
+  <div class="track-items"><h3>Items</h3>${order.items.map((item) => `<div><span>${esc(item.product_name)}${[item.size, item.colour].filter(Boolean).length ? ` (${esc([item.size, item.colour].filter(Boolean).join(" / "))})` : ""} × ${item.quantity}</span><b>${money(item.line_total)}</b></div>`).join("")}</div>
+  <div class="track-actions"><a class="btn ghost" href="/contact">Ask about this order</a>${me ? `<a class="btn ghost" href="/account?section=returns">Request an exchange</a>` : ""}</div></section>`;
+}
+
+/* ---------- Bulk and corporate orders ---------- */
+function bulkOrdersPage() {
+  setSeo({ title: "Bulk & Corporate Uniform Orders in Kenya | Uniform Kings", description: "Request a quotation for school, company, hospital, hotel, security, church or sports team uniforms with branding and countrywide delivery.", path: "/bulk-orders" });
+  const sectors = [["school","Schools"],["building","Companies"],["church","Churches"],["shield-halved","Security firms"],["hospital","Hospitals"],["bed","Hotels"],["utensils","Restaurants"],["futbol","Sports teams"],["people-group","Organisations"]];
+  return `${header()}<main class="wrap info-page bulk-page"><div class="crumb">Home / Bulk orders</div>
+  <section class="bulk-hero"><span class="eyebrow">Bulk & corporate</span><h1>Uniforms for your whole team</h1><p>Tell us what you need and our team will reply with pricing, branding options, fabric choices and a delivery date.</p></section>
+  <section class="sector-grid">${sectors.map(([glyph, label]) => `<div>${icon(glyph)}<b>${esc(label)}</b></div>`).join("")}</section>
+  <section class="section"><div class="section-head"><div><span class="eyebrow">Free quotation</span><h2>Request a quote</h2></div></div>
+  <form id="quote-form" class="quote-form"><div class="form-grid"><label>Organisation name<input name="organisation" required></label><label>Type of organisation<select name="organisation_type"><option value="">Choose one</option>${sectors.map(([, label]) => `<option>${esc(label)}</option>`).join("")}<option>Other</option></select></label><label>Contact person<input name="contact_person" required value="${esc(me?.name || "")}"></label><label>Phone number<input name="phone" required placeholder="e.g. 0712 345 678"></label><label>Email address<input type="email" name="email" required value="${esc(me?.email || "")}"></label><label>Uniform type<input name="uniform_type" placeholder="e.g. branded polo shirts and trousers"></label><label>Required quantity<input type="number" min="1" name="quantity" placeholder="e.g. 120"></label><label>Preferred colours<input name="preferred_colours" placeholder="e.g. navy and gold"></label><label>Required by<input type="date" name="delivery_date"></label><label class="full">Branding requirements<textarea name="branding" rows="3" placeholder="Embroidered logo on the chest, printed name on the back…"></textarea></label><label class="full">Additional instructions<textarea name="instructions" rows="3"></textarea></label><label class="full">Reference image or artwork <small>Maximum 2 MB</small><input type="file" name="attachment" accept="image/*"></label></div><button class="btn primary">${icon("paper-plane")} Send quotation request</button></form></section>
+  <section class="school-cta"><h2>Prefer to talk it through?</h2><p>Call or WhatsApp our bulk orders desk and we will help you specify the uniform.</p><a class="btn ghost" href="/contact">Contact the team</a></section></main>${footer()}`;
+}
+
+/* ---------- Product details ---------- */
+function addCartLine(product, variant, quantity, personalisation = "") {
+  const cart = getCart();
+  const fee = personalisation ? +product.personalisation_fee || 0 : 0;
+  const key = `${variant.id}|${personalisation}`;
+  const found = cart.find((item) => `${item.variant_id}|${item.personalisation || ""}` === key);
+  if (found) found.quantity = Math.min(found.quantity + quantity, variant.stock);
+  else cart.push({
+    line_id: key, variant_id: variant.id, product_id: product.id, name: product.name, slug: product.slug,
+    image: product.images?.[0]?.image_path || product.image_path, size: variant.size, colour: variant.colour,
+    sku: variant.sku, price: +product.price + (+variant.price_adjustment || 0), personalisation, personalisation_fee: fee,
+    stock: variant.stock, quantity,
+  });
+  saveCart(cart);
+}
+function lineKey(item) { return item.line_id || `${item.variant_id}|${item.personalisation || ""}`; }
+function cartSubtotal() { return getCart().reduce((sum, item) => sum + item.quantity * (item.price + (+item.personalisation_fee || 0)), 0); }
+function cartPersonalisation() { return getCart().reduce((sum, item) => sum + item.quantity * (+item.personalisation_fee || 0), 0); }
+
+async function product(slug) {
+  const p = await request("/products/" + slug); window.__product = p;
+  const sizes = [...new Set(p.variants.map((v) => v.size).filter(Boolean))];
+  const colours = [...new Set(p.variants.map((v) => v.colour).filter(Boolean))];
+  const available = (attribute, value) => p.variants.some((v) => (v[attribute] || "") === value && v.stock > 0);
+  const description = p.seo_description || p.short_description || `${p.name} from Uniform Kings. Choose available sizes and colours and order online in Kenya.`;
+  const primaryImage = p.images[0]?.image_path ? asset(p.images[0].image_path) : "/logo.jpeg";
+  const discount = +p.compare_price > +p.price ? Math.round((1 - +p.price / +p.compare_price) * 100) : 0;
+  const inStock = p.variants.some((v) => v.stock > 0);
+  const personalisationOptions = String(p.personalisation_options || "Student name,Admission number,School badge,Embroidery").split(",").map((x) => x.trim()).filter(Boolean);
+  setSeo({
+    title: `${p.seo_title || `${p.name}${p.school_name ? ` – ${p.school_name}` : ""}`} | Uniform Kings Kenya`,
+    description, path:`/product/${p.slug}`, image:primaryImage, type:"product",
+    schema:{ "@context":"https://schema.org", "@type":"Product", name:p.name, description, image:p.images.map((image) => asset(image.image_path)), sku:p.sku, brand:{"@type":"Brand",name:p.brand || "Uniform Kings"}, category:p.product_type || p.category_name, material:p.material || undefined, color:colours.join(", ") || undefined, size:sizes.join(", ") || undefined, aggregateRating:+p.rating_count ? {"@type":"AggregateRating",ratingValue:Number(p.rating_average),reviewCount:Number(p.rating_count)} : undefined, offers:{"@type":"Offer",url:`${SITE_URL}/product/${p.slug}`,priceCurrency:"KES",price:Number(p.price),availability:inStock?"https://schema.org/InStock":"https://schema.org/OutOfStock",itemCondition:"https://schema.org/NewCondition",seller:{"@type":"Organization",name:"Uniform Kings"}} },
+  });
+  return `${header()}<main class="wrap product-page"><div class="crumb"><a href="/">Home</a> / <a href="/shop">Shop</a>${p.school_slug ? ` / <a href="/school/${esc(p.school_slug)}">${esc(p.school_name)}</a>` : ""} / ${esc(p.name)}</div>
+  <div class="product-grid">
+    <div class="gallery"><div class="main-photo" data-zoom>${p.images.length ? `<img id="main-product-image" src="${asset(p.images[0].image_path)}" alt="${esc(p.images[0].alt_text || p.name)}">` : `<span>${icon("shirt")}</span>`}${p.images.length ? `<button type="button" class="zoom-hint" data-open-zoom>${icon("magnifying-glass-plus")} Zoom</button>` : ""}</div><div class="thumbs">${p.images.map((x) => `<button type="button" data-product-image="${asset(x.image_path)}"><img src="${asset(x.image_path)}" alt="${esc(x.alt_text || p.name)}"></button>`).join("")}</div></div>
+    <section class="details">
+      <span class="eyebrow">${p.school_slug ? `<a href="/school/${esc(p.school_slug)}">${esc(p.school_name)}</a>` : esc(p.category_name || "Uniform Kings")}</span>
+      <h1>${esc(p.name)}</h1>
+      <div class="detail-rating">${stars(p.rating_average, p.rating_count) || '<small class="no-rating">No reviews yet</small>'}<span class="sku">Product code: ${esc(p.sku)}</span></div>
+      <div class="detail-price">${money(p.price)} ${p.compare_price ? `<del>${money(p.compare_price)}</del><b class="pill offer-pill">-${discount}%</b>` : ""}</div>
+      <div class="card-stock ${inStock ? "in" : "out"}">${inStock ? `${icon("circle-check")} In stock and ready to ship` : `${icon("circle-exclamation")} Currently out of stock`}</div>
+      <p>${esc(p.short_description || "A quality uniform item from Uniform Kings.")}</p>
+      <form id="product-add-form"><input type="hidden" name="buy_now" value="">
+        ${colours.length ? `<fieldset><legend>Colour</legend><div class="option-boxes">${colours.map((colour) => `<button type="button" class="option-box${available("colour", colour) ? "" : " disabled"}" data-colour="${esc(colour)}" ${available("colour", colour) ? "" : "disabled"}>${esc(colour)}</button>`).join("")}</div></fieldset>` : ""}
+        ${sizes.length ? `<fieldset><legend>Size <a href="/size-guide" class="size-guide-link">${icon("ruler")} Size guide</a></legend><div class="option-boxes">${sizes.map((size) => `<button type="button" class="option-box${available("size", size) ? "" : " disabled"}" data-size="${esc(size)}" ${available("size", size) ? "" : "disabled"}>${esc(size)}</button>`).join("")}</div></fieldset>` : ""}
+        ${p.allow_personalisation ? `<fieldset class="personalisation"><legend>Personalisation <small>+${money(p.personalisation_fee)} per item</small></legend><select name="personalisation_type"><option value="">No personalisation</option>${personalisationOptions.map((option) => `<option>${esc(option)}</option>`).join("")}</select><input name="personalisation_text" placeholder="Name, admission number or logo note" maxlength="60"></fieldset>` : ""}
+        <div class="selected-options" aria-live="polite">Choose the options you need.</div>
+        <div class="buy-row"><input class="quantity-visible" name="quantity" type="number" min="1" max="50" value="1" aria-label="Quantity"><button class="btn primary" ${inStock ? "" : "disabled"}>${icon("bag-shopping")} Add to cart</button></div>
+        <div class="buy-row secondary"><button type="button" class="btn dark" data-buy-now ${inStock ? "" : "disabled"}>${icon("bolt")} Buy now</button><button type="button" class="btn ghost wish-inline${wishlistIds().has(+p.id) ? " on" : ""}" data-wish="${p.id}"><i class="fa-${wishlistIds().has(+p.id) ? "solid" : "regular"} fa-heart"></i> ${wishlistIds().has(+p.id) ? "Saved" : "Add to wishlist"}</button></div>
+      </form>
+      ${inStock ? "" : `<form id="restock-form" class="restock"><label>Email me when this is back in stock<input type="email" name="email" required value="${esc(me?.email || "")}" placeholder="your@email.com"></label><select name="variant_id" required><option value="">Which option?</option>${p.variants.map((v) => `<option value="${v.id}">${esc([v.size, v.colour].filter(Boolean).join(" · ") || "Standard")}</option>`).join("")}</select><button class="btn ghost">Notify me</button></form>`}
+      <div class="share"><b>Share this product</b><button data-share>${icon("share-nodes")} Share link</button></div>
+      <div class="assurances"><div>${icon("truck")}<span><b>Delivery and collection</b><small>Countrywide courier, home delivery, school delivery or shop collection. <a href="/delivery">See delivery information</a>.</small></span></div><div>${icon("rotate-left")}<span><b>Exchanges within 7 days</b><small>Unworn items with tags can be exchanged for another size. <a href="/returns">Read the policy</a>.</small></span></div><div>${icon("shield-halved")}<span><b>Secure checkout</b><small>M-Pesa, card, bank transfer, cash on delivery or pay on collection.</small></span></div></div>
+    </section>
+  </div>
+  <section class="description"><h2>Product details</h2><p>${esc(p.description || p.short_description || "More product information will be provided by the store team.")}</p><ul class="spec-list">${[["Product code", p.sku],["Category", p.category_name],["School", p.school_name],["Material", p.material],["Gender", p.gender],["Age group", p.age_group],["Brand", p.brand]].filter(([, value]) => value).map(([label, value]) => `<li><span>${esc(label)}</span><b>${esc(value)}</b></li>`).join("")}</ul>${p.size_guide ? `<h3>Size guide</h3><p>${esc(p.size_guide)}</p>` : ""}</section>
+  <section class="reviews" id="reviews"><h2>Customer reviews ${stars(p.rating_average, p.rating_count)}</h2>
+    ${p.reviews.length ? `<div class="review-list">${p.reviews.map((review) => `<article class="review-card"><div class="review-head"><b>${esc(review.customer_name)}</b>${review.is_verified ? `<span class="verified">${icon("circle-check")} Verified purchase</span>` : ""}</div><div class="review-stars">${[1,2,3,4,5].map((step) => `<i class="fa-${step <= review.rating ? "solid" : "regular"} fa-star"></i>`).join("")}</div>${review.title ? `<b>${esc(review.title)}</b>` : ""}<p>${esc(review.body || "")}</p><small>${new Date(review.created_at).toLocaleDateString("en-KE")}</small></article>`).join("")}</div>` : '<p class="info-lead">No reviews yet. Be the first to tell other parents how this item fits.</p>'}
+    ${me ? `<form id="review-form" class="review-form"><h3>Write a review</h3><label>Your rating<select name="rating" required><option value="">Choose</option>${[5,4,3,2,1].map((value) => `<option value="${value}">${value} star${value === 1 ? "" : "s"}</option>`).join("")}</select></label><label>Title<input name="title" maxlength="160" placeholder="Fits well and washes nicely"></label><label>Your review<textarea name="body" rows="4" maxlength="2000"></textarea></label><button class="btn primary">Submit review</button></form>` : '<p><a class="btn ghost" href="/login">Sign in to write a review</a></p>'}
+  </section>
+  ${p.related?.length ? `<section class="section"><div class="section-head"><div><span class="eyebrow">You may also need</span><h2>Related products</h2></div></div><div class="products">${p.related.map(productCard).join("")}</div></section>` : ""}
+  </main>${footer()}${chatWidget()}`;
+}
+
+/* ---------- Cart ---------- */
+function cartPage() {
+  const cart = getCart();
+  const saved = savedItems();
+  const coupon = storedCoupon();
+  const subtotal = cartSubtotal();
+  const discount = coupon ? +coupon.discount || 0 : 0;
+  setSeo({ title: "Your Cart | Uniform Kings", description: "Review the uniform items in your cart before checkout.", path: "/cart", robots: "noindex,nofollow" });
+  return `${header()}<main class="wrap cart-page"><div class="crumb">Home / Cart</div><h1>Your shopping cart</h1>${cart.length ? `<div class="cart-grid"><div class="cart-items">${cart.map((item) => `<article><div class="cart-img">${item.image ? `<img src="${asset(item.image)}" alt="${esc(item.name)}">` : icon("shirt")}</div><div class="cart-info"><a href="/product/${esc(item.slug)}"><b>${esc(item.name)}</b></a><small>${esc([item.size, item.colour].filter(Boolean).join(" · ") || "Standard")}</small>${item.personalisation ? `<small class="personal-note">${icon("pen")} ${esc(item.personalisation)} (+${money(item.personalisation_fee)})</small>` : ""}<span>${money(item.price + (+item.personalisation_fee || 0))} each</span></div><div class="qty"><button data-line-qty="-1" data-line="${esc(lineKey(item))}" aria-label="Reduce quantity">−</button><b>${item.quantity}</b><button data-line-qty="1" data-line="${esc(lineKey(item))}" aria-label="Increase quantity">+</button></div><div class="line-total">${money((item.price + (+item.personalisation_fee || 0)) * item.quantity)}</div><div class="cart-line-actions"><button class="link-btn" data-save-later="${esc(lineKey(item))}">${icon("heart")} Save for later</button><button class="remove" data-line-remove="${esc(lineKey(item))}" aria-label="Remove">${icon("trash")}</button></div></article>`).join("")}</div>
+  <aside class="summary"><h2>Order summary</h2><div><span>Subtotal</span><b>${money(subtotal)}</b></div>${cartPersonalisation() ? `<div><span>Personalisation</span><b>${money(cartPersonalisation())}</b></div>` : ""}${coupon ? `<div class="discount-line"><span>Discount (${esc(coupon.code)})</span><b>−${money(discount)}</b></div>` : ""}<div><span>Delivery</span><span>${coupon?.free_delivery ? "Free" : "Calculated at checkout"}</span></div><hr><div class="total"><span>Total</span><b>${money(Math.max(0, subtotal - discount))}</b></div>
+  <form id="coupon-form" class="coupon-form"><label>Coupon code<input name="code" value="${esc(coupon?.code || "")}" placeholder="e.g. BACKTOSCHOOL"></label><button class="btn ghost">${coupon ? "Update" : "Apply"}</button>${coupon ? '<button type="button" class="link-btn" data-remove-coupon>Remove</button>' : ""}</form>
+  <a class="btn primary" href="/checkout">Continue to checkout ${icon("arrow-right")}</a><a href="/shop">Continue shopping</a></aside></div>
+  <div class="sticky-checkout"><div><small>Total</small><b>${money(Math.max(0, subtotal - discount))}</b></div><a class="btn primary" href="/checkout">Checkout</a></div>` : `<div class="empty-cart">${icon("bag-shopping")}<h2>Your cart is empty</h2><p>Browse the catalogue to find uniforms and accessories.</p><a class="btn primary" href="/shop">Start shopping</a></div>`}
+  ${saved.length ? `<section class="section saved-section"><div class="section-head"><div><h2>Saved for later</h2></div></div><div class="cart-items">${saved.map((item) => `<article><div class="cart-img">${item.image ? `<img src="${asset(item.image)}" alt="${esc(item.name)}">` : icon("shirt")}</div><div class="cart-info"><a href="/product/${esc(item.slug)}"><b>${esc(item.name)}</b></a><small>${esc([item.size, item.colour].filter(Boolean).join(" · ") || "Standard")}</small><span>${money(item.price)}</span></div><div class="cart-line-actions"><button class="link-btn" data-move-to-cart="${esc(lineKey(item))}">${icon("cart-plus")} Move to cart</button><button class="remove" data-drop-saved="${esc(lineKey(item))}" aria-label="Remove">${icon("trash")}</button></div></article>`).join("")}</div></section>` : ""}
+  </main>${footer()}`;
+}
+
+/* ---------- Checkout ---------- */
+async function checkout() {
+  const cart = getCart();
+  if (!cart.length) { go("/cart"); return ""; }
+  const [methods, delivery] = await Promise.all([request("/checkout/methods"), request("/delivery/options").catch(() => ({ zones: [], pickups: [] }))]);
+  const selected = methods.find((m) => m.is_default) || methods[0];
+  const coupon = storedCoupon();
+  const subtotal = cartSubtotal();
+  const discount = coupon ? +coupon.discount || 0 : 0;
+  setSeo({ title: "Secure Checkout | Uniform Kings", description: "Complete your uniform order.", path: "/checkout", robots: "noindex,nofollow" });
+  return `${header()}<main class="wrap checkout"><div class="crumb">Cart / Checkout</div><div class="checkout-head"><span>${icon("lock")} Secure checkout</span><h1>Complete your order</h1><ol class="checkout-steps"><li class="on">Your details</li><li class="on">Delivery</li><li class="on">Payment</li><li>Confirmation</li></ol></div>
+  ${methods.length ? `<form id="real-checkout-form">
+    <section>
+      <h2><b>1</b> Customer information</h2>
+      <div class="form-grid"><label>Full name<input name="name" required value="${esc(me?.name || "")}"></label><label>Email address<input name="email" type="email" required value="${esc(me?.email || "")}"></label><label>Phone number<input name="phone" required placeholder="e.g. 0712 345 678"></label><label>School name <small>if this is a school uniform</small><input name="school_name" placeholder="Optional"></label></div>
+      <h2><b>2</b> Delivery information</h2>
+      <div class="form-grid"><label>Delivery method<select name="delivery_method" required><option value="">Choose one</option><option>Home delivery</option><option>School delivery</option><option>Pickup point</option><option>Shop pickup</option></select></label>
+      <label>Delivery county<input name="county" list="county-list" placeholder="e.g. Nairobi"><datalist id="county-list">${[...new Set(delivery.zones.map((zone) => zone.county).filter(Boolean))].map((county) => `<option>${esc(county)}</option>`).join("")}</datalist></label>
+      <label>Town or estate<input name="town" placeholder="e.g. Westlands"></label>
+      ${delivery.zones.length ? `<label>Delivery zone<select name="delivery_zone_id" id="delivery-zone"><option value="">Choose a zone</option>${delivery.zones.map((zone) => `<option value="${zone.id}" data-fee="${zone.fee}" data-free-over="${zone.free_over ?? ""}">${esc(zone.name)} — ${+zone.fee ? money(zone.fee) : "Free"}${zone.lead_time ? ` · ${esc(zone.lead_time)}` : ""}</option>`).join("")}</select></label>` : ""}
+      ${delivery.pickups.length ? `<label>Pickup point <small>if collecting</small><select name="pickup_location"><option value="">Not collecting</option>${delivery.pickups.map((point) => `<option>${esc(point.name)}${point.address ? ` — ${esc(point.address)}` : ""}</option>`).join("")}</select></label>` : ""}
+      <label class="full">Exact delivery location or collection notes<textarea name="address" required rows="3"></textarea></label></div>
+      <h2><b>3</b> Payment</h2>
+      <div class="methods">${methods.map((m) => `<label><input type="radio" name="checkout_method" value="${m.code}" data-method-name="${esc(m.name)}" ${m.code === selected.code ? "checked" : ""}><span>${icon(m.code === "whatsapp" ? "comment-dots" : m.code === "mpesa" ? "mobile-screen-button" : m.code === "bank" ? "building-columns" : "wallet")}<b>${esc(m.name)}${m.is_default ? " <small>(recommended)</small>" : ""}</b><small>${esc(m.instructions || "")}</small></span></label>`).join("")}</div>
+      <label class="full">Order notes <small>optional</small><textarea name="notes" rows="2"></textarea></label>
+    </section>
+    <aside class="summary"><h2>Your order</h2>${cart.map((i) => `<div><span>${esc(i.name)} ${[i.size, i.colour].filter(Boolean).length ? `(${esc([i.size, i.colour].filter(Boolean).join(", "))})` : ""} × ${i.quantity}${i.personalisation ? `<br><small>${esc(i.personalisation)}</small>` : ""}</span><b>${money((i.price + (+i.personalisation_fee || 0)) * i.quantity)}</b></div>`).join("")}<hr>
+    <div><span>Subtotal</span><b>${money(subtotal)}</b></div>${discount ? `<div class="discount-line"><span>Discount (${esc(coupon.code)})</span><b>−${money(discount)}</b></div><input type="hidden" name="coupon_code" value="${esc(coupon.code)}">` : ""}
+    <div><span>Delivery</span><b id="delivery-fee-line">${coupon?.free_delivery ? "Free" : "Choose a zone"}</b></div>
+    <div class="total"><span>Total</span><b id="checkout-total">${money(Math.max(0, subtotal - discount))}</b></div>
+    <button class="btn primary" id="checkout-start">Continue with ${esc(selected.name)}</button><small>You will see the full amount before paying. Your details are sent over a secure connection.</small></aside></form>` : '<div class="empty wide">Checkout is temporarily unavailable because the store has not enabled a payment or ordering method yet.</div>'}</main>${footer()}${chatWidget()}`;
+}
+
+/* ---------- Customer account ---------- */
+const ACCOUNT_SECTIONS = [
+  ["overview", "gauge", "Overview"],
+  ["orders", "box", "My orders"],
+  ["children", "children", "Child profiles"],
+  ["wishlist", "heart", "Wishlist"],
+  ["returns", "rotate-left", "Returns & exchanges"],
+  ["profile", "user", "Profile & password"],
+];
+
+async function account() {
+  if (!me) return authPage("login");
+  const section = new URLSearchParams(location.search).get("section") || "overview";
+  setSeo({ title: "My Account | Uniform Kings", description: "Your Uniform Kings orders, wishlist, child profiles and exchange requests.", path: "/account", robots: "noindex,nofollow" });
+  const side = `<aside><div class="avatar">${esc(me.name[0])}</div><h3>${esc(me.name)}</h3><span>${esc(me.email)}</span>${ACCOUNT_SECTIONS.map(([key, glyph, label]) => `<a class="${section === key ? "active" : ""}" href="/account?section=${key}">${icon(glyph)} ${esc(label)}</a>`).join("")}<a href="/track">${icon("truck-fast")} Track an order</a><button id="logout">${icon("right-from-bracket")} Sign out</button></aside>`;
+  let body = "";
+  if (section === "orders") {
+    const orders = await request("/account/orders");
+    body = `<span class="eyebrow">Order history</span><h1>My orders</h1>${orders.length ? `<div class="account-orders">${orders.map((order) => `<article class="account-order"><div><b>${esc(order.order_number)}</b><small>${new Date(order.created_at).toLocaleDateString("en-KE")} · ${order.items_count || ""}</small></div><div><span class="status-pill ${["cancelled","refunded"].includes(order.status) ? "bad" : "good"}">${esc(String(order.status).replaceAll("_", " "))}</span></div><div><b>${money(order.total)}</b></div><div class="order-actions"><a class="btn ghost" href="/track?order=${encodeURIComponent(order.order_number)}">Track</a><button class="btn ghost" data-receipt="${esc(order.order_number)}">${icon("file-arrow-down")} Receipt</button><button class="btn ghost" data-reorder="${esc(order.order_number)}">${icon("rotate-right")} Repeat order</button></div></article>`).join("")}</div>` : '<div class="empty wide">You have not placed an order yet. <a href="/shop">Start shopping</a>.</div>'}`;
+  } else if (section === "wishlist") {
+    const items = await request("/wishlist");
+    window.__wishlistIds = new Set(items.map((item) => +item.id));
+    body = `<span class="eyebrow">Saved items</span><h1>My wishlist</h1>${items.length ? `<div class="products account-products">${items.map(productCard).join("")}</div>` : '<div class="empty wide">Tap the heart on any product to save it here.</div>'}`;
+  } else if (section === "children") {
+    const [children, filters] = await Promise.all([request("/account/children"), request("/filters")]);
+    body = `<span class="eyebrow">Faster reordering</span><h1>Child profiles</h1><p class="account-lead">Save each child's school, class and sizes so next term's uniform takes a minute to order.</p>
+    <div class="child-cards">${children.map((child) => `<article class="child-card"><b>${esc(child.name)}</b><small>${esc(child.school_name || "School not set")}${child.grade ? ` · ${esc(child.grade)}` : ""}</small><div class="child-sizes">${[["Clothing", child.clothing_size],["Shoes", child.shoe_size],["Gender", child.gender]].filter(([, value]) => value).map(([label, value]) => `<span>${esc(label)}: <b>${esc(value)}</b></span>`).join("")}</div><div class="child-actions">${child.school_slug ? `<a class="btn ghost" href="/school/${esc(child.school_slug)}">Shop this uniform</a>` : ""}<button class="link-btn" data-remove-child="${child.id}">Remove</button></div></article>`).join("")}</div>
+    <form id="child-form" class="child-form"><h3>Add a child</h3><div class="form-grid"><label>Child's name<input name="name" required></label><label>School<select name="school_id"><option value="">Not listed</option>${filters.schools.map((school) => `<option value="${school.id}">${esc(school.name)}</option>`).join("")}</select></label><label>Class or grade<input name="grade" placeholder="e.g. Grade 4"></label><label>Gender<select name="gender"><option value="">Not specified</option><option>Boy</option><option>Girl</option></select></label><label>Clothing size<input name="clothing_size" placeholder="e.g. Age 9–10"></label><label>Shoe size<input name="shoe_size" placeholder="e.g. UK 3"></label></div><button class="btn primary">Save child profile</button></form>`;
+  } else if (section === "returns") {
+    const [requests, orders] = await Promise.all([request("/account/returns"), request("/account/orders")]);
+    body = `<span class="eyebrow">After your order</span><h1>Returns and exchanges</h1><p class="account-lead">Unworn items with tags can be exchanged or returned within 7 days. Personalised items cannot be returned unless faulty.</p>
+    ${requests.length ? `<div class="account-orders">${requests.map((item) => `<article class="account-order"><div><b>${esc(item.reference)}</b><small>${esc(item.order_number)} · ${esc(item.request_type)}</small></div><div><span class="status-pill ${item.status === "rejected" ? "bad" : "good"}">${esc(item.status)}</span></div><div><small>${esc(item.reason)}</small></div><div>${item.admin_notes ? `<small>${esc(item.admin_notes)}</small>` : ""}</div></article>`).join("")}</div>` : ""}
+    <form id="return-form" class="child-form"><h3>Request an exchange or return</h3><div class="form-grid"><label>Order<select name="order_number" required><option value="">Choose an order</option>${orders.map((order) => `<option>${esc(order.order_number)}</option>`).join("")}</select></label><label>Request type<select name="request_type"><option value="exchange">Exchange for another size</option><option value="return">Return for a refund</option></select></label><label>Reason<input name="reason" required placeholder="e.g. the size is too small"></label><label>Preferred replacement size<input name="preferred_size" placeholder="e.g. Age 11–12"></label><label>Product condition<select name="item_condition"><option>Unworn with tags</option><option>Unworn without tags</option><option>Faulty</option><option>Wrong item supplied</option></select></label><label>Photo <small>optional, maximum 2 MB</small><input type="file" name="image" accept="image/*"></label><label class="full">More details<textarea name="details" rows="3"></textarea></label></div><button class="btn primary">Send request</button></form>`;
+  } else if (section === "profile") {
+    body = `<span class="eyebrow">Your details</span><h1>Profile and password</h1>
+    <form id="profile-form" class="child-form"><h3>Contact details</h3><div class="form-grid"><label>Full name<input name="name" required value="${esc(me.name)}"></label><label>Email address<input value="${esc(me.email)}" disabled></label><label>Phone number<input name="phone" placeholder="e.g. 0712 345 678"></label></div><button class="btn primary">Save details</button></form>
+    <form id="password-form" class="child-form"><h3>Change password</h3><div class="form-grid"><label>Current password<input type="password" name="current_password" required autocomplete="current-password"></label><label>New password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label></div><button class="btn primary">Change password</button></form>`;
+  } else {
+    const [orders, children] = await Promise.all([request("/account/orders").catch(() => []), request("/account/children").catch(() => [])]);
+    const recent = orders.slice(0, 3);
+    body = `<span class="eyebrow">Welcome back</span><h1>Hello, ${esc(me.name.split(" ")[0])}</h1><p class="account-lead">Everything about your uniform orders in one place.</p>
+    <div class="account-tiles"><a href="/account?section=orders">${icon("box")}<b>${orders.length}</b><span>Orders</span></a><a href="/account?section=children">${icon("children")}<b>${children.length}</b><span>Child profiles</span></a><a href="/account?section=wishlist">${icon("heart")}<b>${wishlistIds().size}</b><span>Saved items</span></a><a href="/track">${icon("truck-fast")}<b>${icon("arrow-right")}</b><span>Track an order</span></a></div>
+    ${recent.length ? `<h2>Recent orders</h2><div class="account-orders">${recent.map((order) => `<article class="account-order"><div><b>${esc(order.order_number)}</b><small>${new Date(order.created_at).toLocaleDateString("en-KE")}</small></div><div><span class="status-pill good">${esc(String(order.status).replaceAll("_", " "))}</span></div><div><b>${money(order.total)}</b></div><div class="order-actions"><a class="btn ghost" href="/track?order=${encodeURIComponent(order.order_number)}">Track</a><button class="btn ghost" data-reorder="${esc(order.order_number)}">Repeat</button></div></article>`).join("")}</div>` : ""}
+    ${children.length ? `<h2>Shop for your children</h2><div class="chips">${children.filter((child) => child.school_slug).map((child) => `<a href="/school/${esc(child.school_slug)}">${icon("school")} ${esc(child.name)} · ${esc(child.school_name)}</a>`).join("")}</div>` : ""}`;
+  }
+  return `${header()}<main class="wrap account">${side}<section>${body}</section></main>${footer()}${chatWidget()}`;
+}
+
+/* ---------- Home page additions ---------- */
+async function storefrontHome() {
+  const html = await managedHome();
+  let extras = "";
+  try { extras = await homeExtras(); } catch {}
+  return html.includes("</main>") ? html.replace("</main>", `${extras}</main>`) : html + extras;
+}
+
+async function homeExtras() {
+  const [data, schools] = await Promise.all([request("/catalog/home"), request("/schools").catch(() => ({ schools: [], locations: [], types: [] }))]);
+  const recent = recentSchools();
+  const popular = schools.schools.filter((school) => school.is_featured).slice(0, 6);
+  const benefits = [["gem","Quality materials","Made for busy school days and professional teams."],["palette","Correct school colours","Approved items in the colours each school expects."],["ruler","Easy size selection","Clear sizes plus a full size guide and advice."],["shield-halved","Secure online payment","M-Pesa, card, bank transfer and more."],["truck-fast","Countrywide delivery","Nairobi delivery or courier to every county."],["layer-group","School-approved sets","Buy the full uniform in one order."],["rotate-left","Easy exchanges","Swap a size within 7 days."],["building","Bulk and corporate orders","Branded uniforms for teams of any size."]];
+  const offers = [["bag-shopping","Back-to-school offers","Term-opening prices on everyday uniform items.","/shop?offer=1"],["layer-group","New term packages","Complete uniform sets at a package price.","/packages"],["truck-fast","Free delivery offers","Free delivery on qualifying orders in selected zones.","/delivery"],["users","Bulk purchase discounts","Better pricing for schools, teams and companies.","/bulk-orders"],["handshake","New school partnerships","More approved school uniform pages each term.","/schools"],["tags","Clearance sales","Last sizes and discontinued lines while stock lasts.","/shop?offer=1"]];
+  return `
+  <section class="section finder-section"><div class="wrap"><div class="finder-card"><div><span class="eyebrow">Find your school</span><h2>Shop the exact uniform your school approves</h2><p>Search by school name, or filter by county and school type, and open a page that shows only approved items.</p></div>
+  <form class="school-search" action="/schools"><label class="grow">${icon("magnifying-glass")}<input name="q" placeholder="Search for your school"></label><label><select name="location"><option value="">All locations</option>${schools.locations.map((item) => `<option>${esc(item)}</option>`).join("")}</select></label><label><select name="type"><option value="">Primary, junior, secondary or college</option>${schools.types.map((item) => `<option>${esc(item)}</option>`).join("")}</select></label><button class="btn primary">Find uniforms</button></form>
+  ${recent.length ? `<div class="chips"><span class="chip-label">Recently viewed</span>${recent.map((item) => `<a href="/school/${esc(item.slug)}">${esc(item.name)}</a>`).join("")}</div>` : ""}
+  ${popular.length ? `<div class="chips"><span class="chip-label">Popular schools</span>${popular.map((school) => `<a href="/school/${esc(school.slug)}">${esc(school.name)}</a>`).join("")}</div>` : ""}
+  <a class="all-schools" href="/schools">Browse all schools ${icon("arrow-right")}</a></div></div></section>
+  ${data.schools?.length ? `<section class="section"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Partner schools</span><h2>Featured schools</h2></div><a href="/schools">All schools ${icon("arrow-right")}</a></div><div class="school-cards">${data.schools.map((school) => `<article class="school-card"><div class="school-logo">${school.logo_path ? `<img loading="lazy" src="${asset(school.logo_path)}" alt="${esc(school.name)} logo">` : icon("school")}</div><div><b>${esc(school.name)}</b><small>${icon("location-dot")} ${esc(school.location || "Kenya")}</small></div><a class="btn ghost" href="/school/${esc(school.slug)}">View uniform</a></article>`).join("")}</div></div></section>` : ""}
+  ${data.packages?.length ? `<section class="section"><div class="wrap"><div class="section-head"><div><span class="eyebrow">One order, the whole term</span><h2>Complete uniform sets</h2></div><a href="/packages">All sets ${icon("arrow-right")}</a></div><div class="package-cards">${data.packages.map((pack) => `<a class="package-card" href="/package/${esc(pack.slug)}"><b>${esc(pack.name)}</b>${pack.school_name ? `<em>${icon("school")} ${esc(pack.school_name)}</em>` : ""}<small>${esc(pack.description || "Choose a size for every item and add the set in one step.")}</small>${+pack.discount_percent ? `<span class="pill">Save ${(+pack.discount_percent).toFixed(0)}%</span>` : ""}<span class="btn ghost">Build this set</span></a>`).join("")}</div></div></section>` : ""}
+  <section class="section why-section"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Why parents choose us</span><h2>Why choose Uniform Kings</h2></div></div><div class="benefit-grid">${benefits.map(([glyph, title, text]) => `<div>${icon(glyph)}<b>${esc(title)}</b><p>${esc(text)}</p></div>`).join("")}</div></div></section>
+  <section class="section offers-section"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Offers and promotions</span><h2>Ways to save this term</h2></div><a href="/shop?offer=1">See offers ${icon("arrow-right")}</a></div><div class="offer-grid">${offers.map(([glyph, title, text, link]) => `<a href="${link}">${icon(glyph)}<b>${esc(title)}</b><p>${esc(text)}</p></a>`).join("")}</div></div></section>
+  ${data.reviews?.length ? `<section class="section reviews-section"><div class="wrap"><div class="section-head"><div><span class="eyebrow">Customer reviews</span><h2>What parents say</h2></div></div><div class="review-list">${data.reviews.map((review) => `<article class="review-card"><div class="review-stars">${[1,2,3,4,5].map((step) => `<i class="fa-${step <= review.rating ? "solid" : "regular"} fa-star"></i>`).join("")}</div>${review.title ? `<b>${esc(review.title)}</b>` : ""}<p>${esc(review.body || "")}</p><div class="review-head"><b>${esc(review.customer_name)}</b>${review.is_verified ? `<span class="verified">${icon("circle-check")} Verified</span>` : ""}</div><small><a href="/product/${esc(review.product_slug)}">${esc(review.product_name)}</a></small></article>`).join("")}</div></div></section>` : ""}
+  <section class="section newsletter-section"><div class="wrap newsletter-card"><div><span class="eyebrow">Stay in the loop</span><h2>New stock, term offers and school updates</h2><p>Subscribe for new stock alerts, back-to-school offers, school uniform updates and special discounts.</p></div><form id="newsletter-form-home" class="newsletter"><label>Email address<input name="email" type="email" required placeholder="your@email.com"></label><button class="btn primary">Subscribe</button></form></div></section>`;
+}
+
+/* ---------- Event handling for the new pages ---------- */
+async function toggleWishlist(productId, button) {
+  if (!me) { toast("Sign in to save items to your wishlist.", "error"); return go("/login"); }
+  const ids = wishlistIds(), saved = ids.has(+productId);
+  try {
+    if (saved) { await request(`/wishlist/${productId}`, { method: "DELETE" }); ids.delete(+productId); toast("Removed from your wishlist."); }
+    else { await request("/wishlist", { method: "POST", body: JSON.stringify({ product_id: +productId }) }); ids.add(+productId); toast("Saved to your wishlist."); }
+    document.querySelectorAll(`[data-wish="${productId}"]`).forEach((element) => {
+      const on = ids.has(+productId);
+      element.classList.toggle("on", on);
+      const heart = `<i class="fa-${on ? "solid" : "regular"} fa-heart"></i>`;
+      element.innerHTML = element.classList.contains("wish-inline") ? `${heart} ${on ? "Saved" : "Add to wishlist"}` : heart;
+    });
+    if (location.pathname === "/wishlist" || new URLSearchParams(location.search).get("section") === "wishlist") render();
+  } catch (error) { toast(error.message, "error"); }
+}
+
+document.addEventListener("click", async (event) => {
+  const wish = event.target.closest("[data-wish]");
+  if (wish) { event.preventDefault(); return toggleWishlist(wish.dataset.wish, wish); }
+
+  const buyNow = event.target.closest("[data-buy-now]");
+  if (buyNow) { const form = document.querySelector("#product-add-form"); if (form) { form.buy_now.value = "1"; form.requestSubmit(); } return; }
+
+  const zoom = event.target.closest("[data-open-zoom]");
+  if (zoom) {
+    const source = document.querySelector("#main-product-image")?.src;
+    if (!source) return;
+    const overlay = document.createElement("div");
+    overlay.className = "zoom-overlay";
+    overlay.innerHTML = `<button aria-label="Close">${icon("xmark")}</button><img src="${source}" alt="">`;
+    overlay.addEventListener("click", () => overlay.remove());
+    document.body.append(overlay);
+    return;
+  }
+
+  const lineQty = event.target.closest("[data-line-qty]");
+  if (lineQty) {
+    const cart = getCart(), item = cart.find((entry) => lineKey(entry) === lineQty.dataset.line);
+    if (item) { item.quantity = Math.max(1, Math.min(item.stock || 50, item.quantity + +lineQty.dataset.lineQty)); saveCart(cart); render(); }
+    return;
+  }
+  const lineRemove = event.target.closest("[data-line-remove]");
+  if (lineRemove) { saveCart(getCart().filter((entry) => lineKey(entry) !== lineRemove.dataset.lineRemove)); render(); return; }
+  const saveLater = event.target.closest("[data-save-later]");
+  if (saveLater) {
+    const cart = getCart(), item = cart.find((entry) => lineKey(entry) === saveLater.dataset.saveLater);
+    if (item) { setSavedItems([...savedItems().filter((entry) => lineKey(entry) !== lineKey(item)), item]); saveCart(cart.filter((entry) => lineKey(entry) !== lineKey(item))); toast("Moved to saved for later."); render(); }
+    return;
+  }
+  const moveToCart = event.target.closest("[data-move-to-cart]");
+  if (moveToCart) {
+    const item = savedItems().find((entry) => lineKey(entry) === moveToCart.dataset.moveToCart);
+    if (item) { saveCart([...getCart(), item]); setSavedItems(savedItems().filter((entry) => lineKey(entry) !== lineKey(item))); toast("Moved back to your cart."); render(); }
+    return;
+  }
+  const dropSaved = event.target.closest("[data-drop-saved]");
+  if (dropSaved) { setSavedItems(savedItems().filter((entry) => lineKey(entry) !== dropSaved.dataset.dropSaved)); render(); return; }
+  if (event.target.closest("[data-remove-coupon]")) { setStoredCoupon(null); toast("Coupon removed."); render(); return; }
+
+  const removeChild = event.target.closest("[data-remove-child]");
+  if (removeChild) { await request(`/account/children/${removeChild.dataset.removeChild}`, { method: "DELETE" }); toast("Child profile removed."); render(); return; }
+
+  const reorder = event.target.closest("[data-reorder]");
+  if (reorder) {
+    try {
+      const order = await request(`/account/orders/${encodeURIComponent(reorder.dataset.reorder)}`);
+      let added = 0;
+      for (const item of order.items) {
+        if (!item.variant_id || !item.slug) continue;
+        const detail = await request(`/products/${item.slug}`);
+        const variant = detail.variants.find((option) => option.id === item.variant_id && option.stock > 0) || detail.variants.find((option) => option.size === item.size && option.colour === item.colour && option.stock > 0);
+        if (variant) { addCartLine(detail, variant, item.quantity, item.personalisation || ""); added++; }
+      }
+      toast(added ? `${added} item${added === 1 ? "" : "s"} added to your cart. Check the sizes before checkout.` : "Those items are no longer available.", added ? "success" : "error");
+      if (added) go("/cart");
+    } catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  const receipt = event.target.closest("[data-receipt]");
+  if (receipt) { toast("Opening your receipt…"); window.open(`${API}/admin/orders/${encodeURIComponent(receipt.dataset.receipt)}/pdf`, "_blank", "noopener"); return; }
+});
+
+document.addEventListener("submit", async (event) => {
+  const form = event.target;
+
+  if (form.id === "product-add-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const p = window.__product;
+    const buyNow = form.buy_now.value === "1"; form.buy_now.value = "";
+    const sizes = [...form.querySelectorAll(".option-box.selected[data-size]")].map((button) => button.dataset.size);
+    const colours = [...form.querySelectorAll(".option-box.selected[data-colour]")].map((button) => button.dataset.colour);
+    const quantity = Math.max(1, +form.quantity.value || 1);
+    const type = form.personalisation_type?.value || "";
+    const text = String(form.personalisation_text?.value || "").trim();
+    const personalisation = type ? [type, text].filter(Boolean).join(": ") : "";
+    const wantedSizes = sizes.length ? sizes : [""], wantedColours = colours.length ? colours : [""];
+    let added = 0;
+    for (const size of wantedSizes) for (const colour of wantedColours) {
+      const variant = p.variants.find((option) => (option.size || "") === size && (option.colour || "") === colour && option.stock > 0);
+      if (variant) { addCartLine(p, variant, quantity, personalisation); added++; }
+    }
+    if (!added) return toast("Choose an available size and colour.", "error");
+    toast(`${added} option${added === 1 ? "" : "s"} added to your cart.`);
+    return go(buyNow ? "/checkout" : "/cart");
+  }
+
+  if (form.id === "package-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const pack = window.__package;
+    let added = 0;
+    for (let index = 0; index < pack.items.length; index++) {
+      const variantId = +form[`variant-${index}`].value;
+      const quantity = Math.max(1, +form[`qty-${index}`].value || 1);
+      const item = pack.items[index];
+      const variant = item.variants.find((option) => option.id === variantId);
+      if (!variant) return toast(`Choose an option for ${item.name}.`, "error");
+      addCartLine({ id: item.id, name: item.name, slug: item.slug, price: item.price, image_path: item.image_path }, variant, quantity);
+      added++;
+    }
+    toast(`${added} item${added === 1 ? "" : "s"} from the set added to your cart.`);
+    return go("/cart");
+  }
+
+  if (form.id === "coupon-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const code = String(new FormData(form).get("code") || "").trim();
+    if (!code) { setStoredCoupon(null); return render(); }
+    try {
+      const result = await request("/coupons/validate", { method: "POST", body: JSON.stringify({ code, subtotal: cartSubtotal(), quantity: countCart() }) });
+      setStoredCoupon(result); toast(`Coupon ${result.code} applied.`); render();
+    } catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  if (form.id === "track-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const target = document.querySelector("#track-result");
+    target.innerHTML = `<div class="loading-note">${icon("spinner")} Looking up your order…</div>`;
+    try {
+      const order = await request("/orders/track", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      target.innerHTML = trackTimeline(order);
+    } catch (error) { target.innerHTML = `<div class="empty wide">${esc(error.message)}</div>`; }
+    return;
+  }
+
+  if (form.id === "newsletter-form" || form.id === "newsletter-form-home") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { const result = await request("/newsletter", { method: "POST", body: JSON.stringify({ email: new FormData(form).get("email"), source: location.pathname }) }); toast(result.message); form.reset(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  if (form.id === "contact-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const button = form.querySelector("button"); button.disabled = true;
+    try { const result = await request("/contact", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) }); toast(result.message); form.reset(); }
+    catch (error) { toast(error.message, "error"); }
+    finally { button.disabled = false; }
+    return;
+  }
+
+  if (form.id === "quote-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const button = form.querySelector("button"); button.disabled = true; button.innerHTML = `${icon("spinner")} Sending…`;
+    try {
+      const result = await request("/quotes", { method: "POST", body: new FormData(form) });
+      form.innerHTML = `<div class="success-note">${icon("circle-check")}<h3>Request received</h3><p>Your reference is <b>${esc(result.reference)}</b>. Our bulk orders team will reply shortly.</p></div>`;
+    } catch (error) { toast(error.message, "error"); button.disabled = false; button.innerHTML = "Send quotation request"; }
+    return;
+  }
+
+  if (form.id === "review-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try {
+      const result = await request(`/products/${encodeURIComponent(location.pathname.split("/").pop())}/reviews`, { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+      toast(result.message); form.reset();
+    } catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  if (form.id === "restock-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { const result = await request("/restock-alerts", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) }); toast(result.message); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  if (form.id === "child-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { await request("/account/children", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) }); toast("Child profile saved."); render(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  if (form.id === "return-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const button = form.querySelector("button"); button.disabled = true;
+    try { const result = await request("/account/returns", { method: "POST", body: new FormData(form) }); toast(`Request ${result.reference} sent.`); render(); }
+    catch (error) { toast(error.message, "error"); button.disabled = false; }
+    return;
+  }
+
+  if (form.id === "profile-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { await request("/account/profile", { method: "PATCH", body: JSON.stringify(Object.fromEntries(new FormData(form))) }); me = await request("/auth/me"); toast("Profile updated."); render(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+
+  if (form.id === "password-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { await request("/account/password", { method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(form))) }); toast("Password changed."); form.reset(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+}, true);
+
+// Keep the checkout total honest as the delivery zone changes.
+document.addEventListener("change", (event) => {
+  if (event.target.id !== "delivery-zone") return;
+  const option = event.target.selectedOptions[0];
+  const coupon = storedCoupon();
+  const subtotal = cartSubtotal();
+  const discount = coupon ? +coupon.discount || 0 : 0;
+  const freeOver = option?.dataset.freeOver ? +option.dataset.freeOver : null;
+  let fee = option?.dataset.fee ? +option.dataset.fee : 0;
+  if (coupon?.free_delivery || (freeOver !== null && subtotal >= freeOver)) fee = 0;
+  const line = document.querySelector("#delivery-fee-line");
+  if (line) line.textContent = option?.value ? (fee ? money(fee) : "Free") : "Choose a zone";
+  const total = document.querySelector("#checkout-total");
+  if (total) total.textContent = money(Math.max(0, subtotal - discount + fee));
+});
+
+sessionBootstrap.then(() => loadWishlist()).catch(() => {});
+
+/* ===================================================================
+   Admin screens for coupons, reviews, returns, quotations, messages,
+   customers, delivery setup, uniform packages, stock movements,
+   CSV import and downloadable reports.
+   =================================================================== */
+function adminSide(active) {
+  const link = (key, href, symbol, label, badge) => `<a class="${active === key ? "active" : ""}" href="${href}">${icon(symbol)} ${label}${badge ? `<b class="side-badge">${badge}</b>` : ""}</a>`;
+  const counts = window.__dashboard?.stats || {};
+  return `<aside class="admin-side"><a class="admin-brand" href="/admin"><img src="/logo.jpeg"><span><b>Uniform Kings</b><small>Administration</small></span></a>
+  <small>OVERVIEW</small>${link("dashboard", "/admin", "chart-pie", "Dashboard")}${link("reports", "/admin/reports", "file-csv", "Reports")}
+  <small>CATALOGUE</small>${link("products", "/admin/products", "shirt", "Products")}${link("import", "/admin/import", "file-arrow-up", "Import products")}${link("categories", "/admin/categories", "border-all", "Categories")}${link("schools", "/admin/schools", "school", "Schools")}${link("packages", "/admin/packages", "layer-group", "Uniform sets")}${link("offers", "/admin/offers", "tags", "Offers")}${link("coupons", "/admin/coupons", "ticket", "Coupons")}${link("reviews", "/admin/reviews", "star", "Reviews", counts.pending_reviews)}${link("hero", "/admin/hero-images", "images", "Hero images")}
+  <small>SALES</small>${link("orders", "/admin/orders", "box", "Orders")}${link("walkins", "/admin/walkins", "cash-register", "Walk-in sale")}${link("returns", "/admin/returns", "rotate-left", "Returns", counts.open_returns)}${link("quotes", "/admin/quotes", "file-invoice", "Bulk quotations", counts.new_quotes)}${link("customers", "/admin/customers", "users", "Customers")}${link("messages", "/admin/messages", "envelope", "Messages", counts.new_messages)}
+  <small>OPERATIONS</small>${link("inventory", "/admin/inventory", "warehouse", "Inventory")}${link("stock", "/admin/stock", "clipboard-list", "Stock movements")}${link("delivery", "/admin/delivery", "truck-fast", "Delivery setup")}
+  <small>CONFIGURATION</small>${link("checkout", "/admin/checkout", "credit-card", "Checkout options")}${link("settings", "/admin/settings", "gear", "Settings")}${me?.role === "super_admin" ? link("users", "/admin/users", "user-shield", "Team & roles") : ""}</aside>`;
+}
+
+async function adminDashboard() {
+  if (!me || me.role === "customer") return authPage("login");
+  const d = await request("/admin/dashboard"); window.__dashboard = d;
+  const stat = (symbol, label, value) => `<article><span>${icon(symbol)}</span><small>${label}</small><b>${value}</b></article>`;
+  const list = (title, rows, valueKey, format) => `<section class="quick"><h3>${title}</h3>${rows.length ? rows.map((row) => `<div><span>${esc(row.name || row.product_name || "—")}</span><b>${format(row[valueKey])}</b></div>`).join("") : '<div class="empty">No data yet.</div>'}</section>`;
+  return `<div class="admin-shell">${adminSide("dashboard")}<main>${adminTop("Dashboard")}<div class="admin-content">
+  <div class="admin-heading"><div><h1>Business overview</h1><p>Live store performance and operations.</p></div><span>${icon("calendar")} ${new Date().toLocaleDateString("en-KE", { dateStyle: "long" })}</span></div>
+  <div class="stat-grid">
+    ${stat("sack-dollar", "Total sales", money(d.stats.total_sales))}
+    ${stat("coins", "Today's sales", money(d.stats.today_sales))}
+    ${stat("cart-shopping", "Total orders", d.stats.total_orders)}
+    ${stat("clock", "Pending payment", d.stats.pending_orders)}
+    ${stat("circle-check", "Paid orders", d.stats.paid_orders)}
+    ${stat("truck-fast", "Awaiting delivery", d.stats.awaiting_delivery)}
+    ${stat("flag-checkered", "Completed", d.stats.completed_orders)}
+    ${stat("ban", "Cancelled", d.stats.cancelled_orders)}
+    ${stat("users", "Customers", d.stats.customers)}
+    ${stat("shirt", "Active products", d.stats.products)}
+    ${stat("triangle-exclamation", "Low stock", d.stats.low_stock)}
+    ${stat("circle-xmark", "Out of stock", d.stats.out_of_stock)}
+  </div>
+  ${(+d.stats.new_quotes || +d.stats.open_returns || +d.stats.pending_reviews || +d.stats.new_messages) ? `<div class="admin-alerts">${+d.stats.new_quotes ? `<a href="/admin/quotes">${icon("file-invoice")} ${d.stats.new_quotes} new quotation request${+d.stats.new_quotes === 1 ? "" : "s"}</a>` : ""}${+d.stats.open_returns ? `<a href="/admin/returns">${icon("rotate-left")} ${d.stats.open_returns} return request${+d.stats.open_returns === 1 ? "" : "s"} to review</a>` : ""}${+d.stats.pending_reviews ? `<a href="/admin/reviews">${icon("star")} ${d.stats.pending_reviews} review${+d.stats.pending_reviews === 1 ? "" : "s"} awaiting approval</a>` : ""}${+d.stats.new_messages ? `<a href="/admin/messages">${icon("envelope")} ${d.stats.new_messages} unanswered message${+d.stats.new_messages === 1 ? "" : "s"}</a>` : ""}</div>` : ""}
+  <div class="admin-panels"><section class="chart-card"><div><h3>Sales trend</h3><small>Paid orders over the last 14 days</small></div><canvas id="sales-chart"></canvas></section>
+  <section class="chart-card"><div><h3>Monthly sales</h3><small>Paid orders over the last 12 months</small></div><canvas id="monthly-chart"></canvas></section></div>
+  <div class="admin-panels three">
+    ${list("Most purchased products", d.topProducts || [], "units", (value) => `${value} sold`)}
+    ${list("Most active schools", d.topSchools || [], "revenue", money)}
+    ${list("Best-selling categories", d.topCategories || [], "revenue", money)}
+  </div>
+  <div class="admin-panels"><section class="quick"><h3>Payment methods used</h3>${(d.payments || []).map((row) => `<div><span>${esc(String(row.checkout_method || "—").toUpperCase())} · ${row.orders} order${+row.orders === 1 ? "" : "s"}</span><b>${money(row.total)}</b></div>`).join("") || '<div class="empty">No payments yet.</div>'}</section>
+  <section class="quick"><h3>Weekly sales</h3>${(d.weekly || []).slice(-8).map((row) => `<div><span>Week of ${new Date(row.day).toLocaleDateString("en-KE")}</span><b>${money(row.total)}</b></div>`).join("") || '<div class="empty">No sales yet.</div>'}</section></div>
+  ${adminTable("Recent orders", d.recent, "orders")}</div></main></div>`;
+}
+
+async function adminReports() {
+  const reports = await request("/admin/reports");
+  return `<div class="admin-shell">${adminSide("reports")}<main>${adminTop("Reports")}<div class="admin-content"><div class="admin-heading"><div><h1>Reports</h1><p>Download the business records as CSV, which opens directly in Excel or Google Sheets.</p></div></div>
+  <div class="report-grid">${reports.map((report) => `<article class="report-card"><b>${esc(report.label)}</b><small>Every record, newest first.</small><button class="btn primary" data-report="${esc(report.key)}">${icon("file-arrow-down")} Download CSV</button></article>`).join("")}</div></div></main></div>`;
+}
+
+async function adminCoupons() {
+  const [coupons, filters] = await Promise.all([request("/admin/coupons"), request("/filters")]);
+  const options = (list) => list.map((item) => `<option value="${item.id}">${esc(item.name)}</option>`).join("");
+  return `<div class="admin-shell">${adminSide("coupons")}<main>${adminTop("Coupons")}<div class="admin-content"><div class="admin-heading"><div><h1>Discounts and coupons</h1><p>Percentage, fixed amount, free delivery, school, category and bulk discounts.</p></div></div>
+  <form class="data-card category-editor" id="coupon-create"><div class="form-grid"><label>Coupon code<input name="code" required placeholder="BACKTOSCHOOL"></label><label>Description<input name="description" placeholder="Back to school 10% off"></label><label>Discount type<select name="discount_type"><option value="percent">Percentage</option><option value="fixed">Fixed amount</option><option value="free_delivery">Free delivery</option></select></label><label>Value<input name="value" type="number" step="0.01" min="0" value="10"></label><label>Minimum subtotal<input name="min_subtotal" type="number" step="0.01" min="0" value="0"></label><label>Minimum items<input name="min_quantity" type="number" min="0" value="0"></label><label>Only for category<select name="category_id"><option value="">Any category</option>${options(filters.categories)}</select></label><label>Only for school<select name="school_id"><option value="">Any school</option>${options(filters.schools)}</select></label><label>Starts<input name="starts_at" type="datetime-local"></label><label>Ends<input name="ends_at" type="datetime-local"></label><label>Usage limit<input name="usage_limit" type="number" min="1" placeholder="Unlimited"></label></div><button class="btn primary">${icon("plus")} Create coupon</button></form>
+  <section class="data-card"><div class="data-head"><div><h3>All coupons</h3><small>${coupons.length} coupon${coupons.length === 1 ? "" : "s"}</small></div></div><div class="table-wrap"><table><thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Conditions</th><th>Used</th><th>Status</th><th></th></tr></thead><tbody>${coupons.length ? coupons.map((coupon) => `<tr><td><b>${esc(coupon.code)}</b><small>${esc(coupon.description || "")}</small></td><td>${esc(coupon.discount_type.replace("_", " "))}</td><td>${coupon.discount_type === "percent" ? `${+coupon.value}%` : coupon.discount_type === "fixed" ? money(coupon.value) : "Delivery"}</td><td><small>${+coupon.min_subtotal ? `Min ${money(coupon.min_subtotal)}` : "No minimum"}${coupon.min_quantity ? ` · ${coupon.min_quantity}+ items` : ""}${coupon.category_name ? ` · ${esc(coupon.category_name)}` : ""}${coupon.school_name ? ` · ${esc(coupon.school_name)}` : ""}${coupon.ends_at ? ` · ends ${new Date(coupon.ends_at).toLocaleDateString("en-KE")}` : ""}</small></td><td>${coupon.used_count}${coupon.usage_limit ? ` / ${coupon.usage_limit}` : ""}</td><td><span class="status ${coupon.is_active ? "active" : ""}">${coupon.is_active ? "Active" : "Off"}</span></td><td><button class="table-edit" type="button" data-coupon-toggle="${coupon.id}" data-active="${coupon.is_active ? 1 : 0}">${coupon.is_active ? "Disable" : "Enable"}</button> <button class="table-edit" type="button" data-coupon-delete="${coupon.id}">${icon("trash")}</button></td></tr>`).join("") : '<tr><td colspan="7"><div class="empty">No coupons yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminReviews() {
+  const reviews = await request("/admin/reviews");
+  return `<div class="admin-shell">${adminSide("reviews")}<main>${adminTop("Reviews")}<div class="admin-content"><div class="admin-heading"><div><h1>Product reviews</h1><p>Approve reviews before they appear on the storefront.</p></div></div>
+  <section class="data-card"><div class="table-wrap"><table><thead><tr><th>Product</th><th>Customer</th><th>Rating</th><th>Review</th><th>Status</th><th></th></tr></thead><tbody>${reviews.length ? reviews.map((review) => `<tr><td><b>${esc(review.product_name)}</b></td><td>${esc(review.customer_name)}${review.is_verified ? '<small class="verified-tag">Verified purchase</small>' : ""}</td><td>${review.rating} &#9733;</td><td><small>${esc(review.title || "")} ${esc(review.body || "")}</small></td><td><span class="status ${review.status === "published" ? "active" : ""}">${esc(review.status)}</span></td><td><button class="table-edit" type="button" data-review="${review.id}" data-status="published">Publish</button> <button class="table-edit" type="button" data-review="${review.id}" data-status="rejected">Reject</button> <button class="table-edit" type="button" data-review-delete="${review.id}">${icon("trash")}</button></td></tr>`).join("") : '<tr><td colspan="6"><div class="empty">No reviews yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminReturns() {
+  const requests = await request("/admin/returns");
+  const statuses = ["requested", "approved", "rejected", "received", "completed"];
+  return `<div class="admin-shell">${adminSide("returns")}<main>${adminTop("Returns")}<div class="admin-content"><div class="admin-heading"><div><h1>Returns and exchanges</h1><p>Approve or reject customer requests. The customer is emailed automatically.</p></div></div>
+  <section class="data-card"><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Order</th><th>Item</th><th>Reason</th><th>Status</th><th>Decision</th></tr></thead><tbody>${requests.length ? requests.map((item) => `<tr><td><b>${esc(item.reference)}</b><small>${new Date(item.created_at).toLocaleDateString("en-KE")} · ${esc(item.request_type)}</small></td><td>${esc(item.order_number)}<small>${esc(item.customer_name)} · ${esc(item.phone || "")}</small></td><td>${esc(item.product_name || "Whole order")}<small>${esc([item.size, item.colour].filter(Boolean).join(" / "))}${item.preferred_size ? ` &rarr; ${esc(item.preferred_size)}` : ""}</small></td><td><small>${esc(item.reason)}${item.details ? ` — ${esc(item.details)}` : ""}</small>${item.image_path ? `<a href="${asset(item.image_path)}" target="_blank" rel="noopener">View photo</a>` : ""}</td><td><span class="status ${item.status === "rejected" ? "" : "active"}">${esc(item.status)}</span></td><td><form data-return-form="${item.id}" class="row-form"><select name="status">${statuses.map((status) => `<option ${item.status === status ? "selected" : ""}>${status}</option>`).join("")}</select><input name="admin_notes" placeholder="Note to the customer" value="${esc(item.admin_notes || "")}"><button class="btn ghost">Save</button></form></td></tr>`).join("") : '<tr><td colspan="6"><div class="empty">No requests yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminQuotes() {
+  const quotes = await request("/admin/quotes");
+  const statuses = ["new", "contacted", "quoted", "won", "closed"];
+  return `<div class="admin-shell">${adminSide("quotes")}<main>${adminTop("Bulk quotations")}<div class="admin-content"><div class="admin-heading"><div><h1>Bulk and corporate quotations</h1><p>Requests from schools, companies and organisations.</p></div></div>
+  <section class="data-card"><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Organisation</th><th>Contact</th><th>Requirement</th><th>Status</th><th>Update</th></tr></thead><tbody>${quotes.length ? quotes.map((quote) => `<tr><td><b>${esc(quote.reference)}</b><small>${new Date(quote.created_at).toLocaleDateString("en-KE")}</small></td><td>${esc(quote.organisation)}<small>${esc(quote.organisation_type || "")}</small></td><td>${esc(quote.contact_person)}<small>${esc(quote.phone)} · ${esc(quote.email)}</small></td><td><small>${esc(quote.uniform_type || "—")}${quote.quantity ? ` · ${quote.quantity} items` : ""}${quote.preferred_colours ? ` · ${esc(quote.preferred_colours)}` : ""}${quote.delivery_date ? ` · by ${new Date(quote.delivery_date).toLocaleDateString("en-KE")}` : ""}${quote.branding ? `<br>${esc(quote.branding)}` : ""}</small>${quote.attachment_path ? `<a href="${asset(quote.attachment_path)}" target="_blank" rel="noopener">View artwork</a>` : ""}</td><td><span class="status ${quote.status === "won" ? "active" : ""}">${esc(quote.status)}</span></td><td><form data-quote-form="${quote.id}" class="row-form"><select name="status">${statuses.map((status) => `<option ${quote.status === status ? "selected" : ""}>${status}</option>`).join("")}</select><input name="admin_notes" placeholder="Internal note" value="${esc(quote.admin_notes || "")}"><button class="btn ghost">Save</button></form></td></tr>`).join("") : '<tr><td colspan="6"><div class="empty">No quotation requests yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminMessages() {
+  const messages = await request("/admin/messages");
+  return `<div class="admin-shell">${adminSide("messages")}<main>${adminTop("Messages")}<div class="admin-content"><div class="admin-heading"><div><h1>Customer enquiries</h1><p>Messages sent from the contact page.</p></div></div>
+  <section class="data-card"><div class="table-wrap"><table><thead><tr><th>From</th><th>Subject</th><th>Message</th><th>Received</th><th>Status</th><th></th></tr></thead><tbody>${messages.length ? messages.map((message) => `<tr><td><b>${esc(message.name)}</b><small>${esc(message.email)}${message.phone ? ` · ${esc(message.phone)}` : ""}</small></td><td>${esc(message.subject || "—")}</td><td><small>${esc(message.message)}</small></td><td>${new Date(message.created_at).toLocaleDateString("en-KE")}</td><td><span class="status ${message.status === "new" ? "" : "active"}">${esc(message.status)}</span></td><td><a class="table-edit" href="mailto:${esc(message.email)}">Reply</a> <button class="table-edit" type="button" data-message="${message.id}">Mark answered</button></td></tr>`).join("") : '<tr><td colspan="6"><div class="empty">No messages yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminCustomers() {
+  const query = new URLSearchParams(location.search).get("q") || "";
+  const customers = await request("/admin/customers" + (query ? `?q=${encodeURIComponent(query)}` : ""));
+  return `<div class="admin-shell">${adminSide("customers")}<main>${adminTop("Customers")}<div class="admin-content"><div class="admin-heading"><div><h1>Customers</h1><p>Accounts, order history, notes and access.</p></div></div>
+  <form class="data-card row-form" id="customer-search"><label>${icon("magnifying-glass")}<input name="q" value="${esc(query)}" placeholder="Search by name, email or phone"></label><button class="btn primary">Search</button></form>
+  <section class="data-card"><div class="data-head"><div><h3>All customers</h3><small>${customers.length} account${customers.length === 1 ? "" : "s"}</small></div><button class="btn ghost" type="button" data-report="customers">${icon("file-arrow-down")} Export CSV</button></div><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Contact</th><th>Orders</th><th>Spend</th><th>Joined</th><th>Status</th><th></th></tr></thead><tbody>${customers.length ? customers.map((customer) => `<tr><td><b>${esc(customer.name)}</b><small>${esc(customer.notes || "")}</small></td><td>${esc(customer.email)}<small>${esc(customer.phone || "")}</small></td><td>${customer.orders}</td><td>${money(customer.spend)}</td><td>${new Date(customer.created_at).toLocaleDateString("en-KE")}</td><td><span class="status ${customer.status === "active" ? "active" : ""}">${esc(customer.status)}</span></td><td><button class="table-edit" type="button" data-customer-block="${customer.id}" data-status="${customer.status === "active" ? "blocked" : "active"}">${customer.status === "active" ? "Block" : "Unblock"}</button> <button class="table-edit" type="button" data-customer-note="${customer.id}">Note</button></td></tr>`).join("") : '<tr><td colspan="7"><div class="empty">No customers yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminDelivery() {
+  const data = await request("/admin/delivery");
+  return `<div class="admin-shell">${adminSide("delivery")}<main>${adminTop("Delivery")}<div class="admin-content"><div class="admin-heading"><div><h1>Delivery zones and pickup points</h1><p>These set the delivery fee customers see at checkout.</p></div></div>
+  <form class="data-card category-editor" id="zone-create"><div class="form-grid"><label>Zone name<input name="name" required placeholder="Nairobi CBD"></label><label>County<input name="county" placeholder="Nairobi"></label><label>Towns covered<input name="towns" placeholder="CBD, Westlands, Kilimani"></label><label>Delivery fee<input name="fee" type="number" step="1" min="0" value="300"></label><label>Free delivery over<input name="free_over" type="number" step="1" min="0" placeholder="Optional"></label><label>Lead time<input name="lead_time" placeholder="1-2 working days"></label><label>Display order<input name="sort_order" type="number" value="0"></label></div><button class="btn primary">${icon("plus")} Add delivery zone</button></form>
+  <section class="data-card"><div class="data-head"><div><h3>Delivery zones</h3><small>${data.zones.length} zone${data.zones.length === 1 ? "" : "s"}</small></div></div><div class="table-wrap"><table><thead><tr><th>Zone</th><th>Coverage</th><th>Fee</th><th>Free over</th><th>Lead time</th><th>Status</th><th></th></tr></thead><tbody>${data.zones.length ? data.zones.map((zone) => `<tr><td><b>${esc(zone.name)}</b></td><td><small>${esc(zone.county || "")}${zone.towns ? ` · ${esc(zone.towns)}` : ""}</small></td><td>${money(zone.fee)}</td><td>${zone.free_over === null ? "—" : money(zone.free_over)}</td><td>${esc(zone.lead_time || "—")}</td><td><span class="status ${zone.is_active ? "active" : ""}">${zone.is_active ? "Active" : "Off"}</span></td><td><button class="table-edit" type="button" data-zone-delete="${zone.id}">${icon("trash")}</button></td></tr>`).join("") : '<tr><td colspan="7"><div class="empty">No zones yet.</div></td></tr>'}</tbody></table></div></section>
+  <form class="data-card category-editor" id="pickup-create"><div class="form-grid"><label>Pickup point name<input name="name" required placeholder="Uniform Kings Shop"></label><label>Address<input name="address" placeholder="Shop address"></label><label>County<input name="county"></label><label>Phone<input name="phone"></label><label>Opening hours<input name="opening_hours" placeholder="Mon-Sat, 8:30am - 6:00pm"></label><label>Display order<input name="sort_order" type="number" value="0"></label></div><button class="btn primary">${icon("plus")} Add pickup point</button></form>
+  <section class="data-card"><div class="data-head"><div><h3>Pickup points</h3><small>${data.pickups.length} point${data.pickups.length === 1 ? "" : "s"}</small></div></div><div class="table-wrap"><table><thead><tr><th>Name</th><th>Address</th><th>Phone</th><th>Hours</th><th>Status</th><th></th></tr></thead><tbody>${data.pickups.length ? data.pickups.map((point) => `<tr><td><b>${esc(point.name)}</b></td><td>${esc(point.address || "—")}</td><td>${esc(point.phone || "—")}</td><td>${esc(point.opening_hours || "—")}</td><td><span class="status ${point.is_active ? "active" : ""}">${point.is_active ? "Active" : "Off"}</span></td><td><button class="table-edit" type="button" data-pickup-delete="${point.id}">${icon("trash")}</button></td></tr>`).join("") : '<tr><td colspan="6"><div class="empty">No pickup points yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+async function adminPackages() {
+  const [packages, filters, products] = await Promise.all([request("/admin/packages"), request("/filters"), request("/admin/products")]);
+  const productList = (products.items || products).slice(0, 500);
+  return `<div class="admin-shell">${adminSide("packages")}<main>${adminTop("Uniform sets")}<div class="admin-content"><div class="admin-heading"><div><h1>Complete uniform sets</h1><p>Bundle the items a parent needs for a full school uniform.</p></div></div>
+  <form class="data-card category-editor" id="package-create"><div class="form-grid"><label>Set name<input name="name" required placeholder="Primary School Boys' Full Set"></label><label>School<select name="school_id"><option value="">Any school</option>${filters.schools.map((school) => `<option value="${school.id}">${esc(school.name)}</option>`).join("")}</select></label><label>Set discount %<input name="discount_percent" type="number" min="0" max="90" value="0"></label><label class="full">Description<textarea name="description" placeholder="Two shirts, two pairs of shorts, one sweater, one tie, two pairs of socks and a tracksuit."></textarea></label></div><button class="btn primary">${icon("plus")} Create set</button></form>
+  ${packages.map((pack) => `<section class="data-card"><div class="data-head"><div><h3>${esc(pack.name)}</h3><small>${esc(pack.school_name || "Any school")} · ${pack.items.length} item${pack.items.length === 1 ? "" : "s"}${+pack.discount_percent ? ` · ${+pack.discount_percent}% off` : ""}</small></div><button class="table-edit" type="button" data-package-delete="${pack.id}">${icon("trash")} Delete set</button></div>
+  <div class="table-wrap"><table><thead><tr><th>Product</th><th>Quantity</th><th>Price</th><th></th></tr></thead><tbody>${pack.items.length ? pack.items.map((item) => `<tr><td>${esc(item.name)}</td><td>${item.quantity}</td><td>${money(item.price)}</td><td><button class="table-edit" type="button" data-package-item-delete="${item.id}" data-package="${pack.id}">${icon("xmark")}</button></td></tr>`).join("") : '<tr><td colspan="4"><div class="empty">No items yet.</div></td></tr>'}</tbody></table></div>
+  <form class="row-form" data-package-item="${pack.id}"><label>Add product<select name="product_id" required><option value="">Choose a product</option>${productList.map((product) => `<option value="${product.id}">${esc(product.name)}</option>`).join("")}</select></label><label>Quantity<input name="quantity" type="number" min="1" value="1"></label><button class="btn ghost">${icon("plus")} Add to set</button></form></section>`).join("") || '<section class="data-card"><div class="empty">No uniform sets yet.</div></section>'}
+  </div></main></div>`;
+}
+
+async function adminStock() {
+  const [movements, products] = await Promise.all([request("/admin/inventory/movements"), request("/admin/products")]);
+  const productList = (products.items || products).slice(0, 500);
+  return `<div class="admin-shell">${adminSide("stock")}<main>${adminTop("Stock movements")}<div class="admin-content"><div class="admin-heading"><div><h1>Stock movements</h1><p>Record restocks, damaged items and returned stock. Orders reduce stock automatically.</p></div></div>
+  <form class="data-card category-editor" id="stock-adjust"><div class="form-grid"><label>Product<select name="product_id" id="stock-product" required><option value="">Choose a product</option>${productList.map((product) => `<option value="${product.id}">${esc(product.name)}</option>`).join("")}</select></label><label>Size and colour<select name="variant_id" id="stock-variant" required><option value="">Choose the product first</option></select></label><label>Change <small>use a minus sign to remove</small><input name="change_qty" type="number" required placeholder="e.g. 20 or -3"></label><label>Reason<select name="reason"><option value="restock">Restock</option><option value="damaged">Damaged stock</option><option value="returned">Returned stock</option><option value="correction">Correction</option></select></label><label>Reference<input name="reference" placeholder="Supplier note or order number"></label></div><button class="btn primary">${icon("arrow-right-arrow-left")} Record movement</button></form>
+  <section class="data-card"><div class="data-head"><div><h3>Recent movements</h3><small>${movements.length} record${movements.length === 1 ? "" : "s"}</small></div><button class="btn ghost" type="button" data-report="stock">${icon("file-arrow-down")} Stock report</button></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Product</th><th>Option</th><th>Change</th><th>Reason</th><th>Reference</th><th>Staff</th></tr></thead><tbody>${movements.length ? movements.map((move) => `<tr><td>${new Date(move.created_at).toLocaleString("en-KE")}</td><td>${esc(move.product_name || "—")}</td><td>${esc([move.size, move.colour].filter(Boolean).join(" / ") || "Standard")}</td><td><b class="${move.change_qty < 0 ? "stock-down" : "stock-up"}">${move.change_qty > 0 ? "+" : ""}${move.change_qty}</b></td><td>${esc(move.reason)}</td><td>${esc(move.reference || "—")}</td><td>${esc(move.staff_name || "System")}</td></tr>`).join("") : '<tr><td colspan="7"><div class="empty">No movements recorded yet.</div></td></tr>'}</tbody></table></div></section></div></main></div>`;
+}
+
+function adminImport() {
+  return `<div class="admin-shell">${adminSide("import")}<main>${adminTop("Import products")}<div class="admin-content"><div class="admin-heading"><div><h1>Import products from a spreadsheet</h1><p>Upload a CSV exported from Excel or Google Sheets. Products are created as drafts so you can check them before publishing.</p></div></div>
+  <section class="data-card"><h3>Required columns</h3><p>Use this header row exactly: <code>name,sku,category,school,price,compare_price,stock,size,colour,short_description,description</code></p><ul class="tick-list"><li><b>name</b> and <b>price</b> are required; every other column is optional.</li><li><b>category</b> and <b>school</b> are matched on the name or the slug already in the system.</li><li>A row whose <b>sku</b> already exists is skipped, so the same file can be uploaded again safely.</li><li>Each row creates one size and colour option; add the rest from the product page.</li></ul>
+  <form id="import-form"><label class="file-label">CSV file <small>maximum 4 MB, up to 1000 rows</small><input type="file" name="file" accept=".csv,text/csv" required></label><button class="btn primary">${icon("file-arrow-up")} Import products</button></form><div id="import-result"></div></section></div></main></div>`;
+}
+
+/* ---------- Admin actions for the new screens ---------- */
+function adminDownload(key) {
+  toast("Preparing your report…");
+  window.open(`${API}/admin/reports/${encodeURIComponent(key)}.csv`, "_blank", "noopener");
+}
+
+document.addEventListener("click", async (event) => {
+  const report = event.target.closest("[data-report]");
+  if (report) { event.preventDefault(); return adminDownload(report.dataset.report); }
+
+  const couponToggle = event.target.closest("[data-coupon-toggle]");
+  if (couponToggle) {
+    const coupons = await request("/admin/coupons");
+    const coupon = coupons.find((item) => item.id === +couponToggle.dataset.couponToggle);
+    if (!coupon) return;
+    try { await request(`/admin/coupons/${coupon.id}`, { method: "PATCH", body: JSON.stringify({ ...coupon, is_active: !coupon.is_active }) }); toast("Coupon updated."); render(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+  const couponDelete = event.target.closest("[data-coupon-delete]");
+  if (couponDelete) {
+    if (!confirm("Delete this coupon? Orders that already used it keep their discount.")) return;
+    await request(`/admin/coupons/${couponDelete.dataset.couponDelete}`, { method: "DELETE" });
+    toast("Coupon deleted."); render(); return;
+  }
+
+  const review = event.target.closest("[data-review]");
+  if (review) {
+    try { await request(`/admin/reviews/${review.dataset.review}`, { method: "PATCH", body: JSON.stringify({ status: review.dataset.status }) }); toast("Review updated."); render(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+  const reviewDelete = event.target.closest("[data-review-delete]");
+  if (reviewDelete) {
+    if (!confirm("Delete this review?")) return;
+    await request(`/admin/reviews/${reviewDelete.dataset.reviewDelete}`, { method: "DELETE" });
+    toast("Review deleted."); render(); return;
+  }
+
+  const message = event.target.closest("[data-message]");
+  if (message) { await request(`/admin/messages/${message.dataset.message}`, { method: "PATCH", body: JSON.stringify({ status: "answered" }) }); toast("Marked as answered."); render(); return; }
+
+  const customerBlock = event.target.closest("[data-customer-block]");
+  if (customerBlock) {
+    try { await request(`/admin/customers/${customerBlock.dataset.customerBlock}`, { method: "PATCH", body: JSON.stringify({ status: customerBlock.dataset.status }) }); toast(`Customer ${customerBlock.dataset.status}.`); render(); }
+    catch (error) { toast(error.message, "error"); }
+    return;
+  }
+  const customerNote = event.target.closest("[data-customer-note]");
+  if (customerNote) {
+    const note = prompt("Internal note about this customer");
+    if (note === null) return;
+    await request(`/admin/customers/${customerNote.dataset.customerNote}`, { method: "PATCH", body: JSON.stringify({ notes: note }) });
+    toast("Note saved."); render(); return;
+  }
+
+  const zoneDelete = event.target.closest("[data-zone-delete]");
+  if (zoneDelete) { if (!confirm("Delete this delivery zone?")) return; await request(`/admin/delivery/zones/${zoneDelete.dataset.zoneDelete}`, { method: "DELETE" }); toast("Zone deleted."); render(); return; }
+  const pickupDelete = event.target.closest("[data-pickup-delete]");
+  if (pickupDelete) { if (!confirm("Delete this pickup point?")) return; await request(`/admin/delivery/pickups/${pickupDelete.dataset.pickupDelete}`, { method: "DELETE" }); toast("Pickup point deleted."); render(); return; }
+
+  const packageDelete = event.target.closest("[data-package-delete]");
+  if (packageDelete) { if (!confirm("Delete this uniform set?")) return; await request(`/admin/packages/${packageDelete.dataset.packageDelete}`, { method: "DELETE" }); toast("Set deleted."); render(); return; }
+  const packageItemDelete = event.target.closest("[data-package-item-delete]");
+  if (packageItemDelete) { await request(`/admin/packages/${packageItemDelete.dataset.package}/items/${packageItemDelete.dataset.packageItemDelete}`, { method: "DELETE" }); render(); return; }
+});
+
+document.addEventListener("submit", async (event) => {
+  const form = event.target;
+  const send = async (path, method, body, message) => {
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { await request(path, { method, body: JSON.stringify(body) }); toast(message); render(); }
+    catch (error) { toast(error.message, "error"); }
+  };
+
+  if (form.id === "coupon-create") return send("/admin/coupons", "POST", Object.fromEntries(new FormData(form)), "Coupon created.");
+  if (form.id === "zone-create") return send("/admin/delivery/zones", "POST", Object.fromEntries(new FormData(form)), "Delivery zone added.");
+  if (form.id === "pickup-create") return send("/admin/delivery/pickups", "POST", Object.fromEntries(new FormData(form)), "Pickup point added.");
+  if (form.id === "package-create") return send("/admin/packages", "POST", Object.fromEntries(new FormData(form)), "Uniform set created.");
+  if (form.id === "stock-adjust") return send("/admin/inventory/adjust", "POST", Object.fromEntries(new FormData(form)), "Stock movement recorded.");
+
+  if (form.dataset.returnForm) return send(`/admin/returns/${form.dataset.returnForm}`, "PATCH", Object.fromEntries(new FormData(form)), "Request updated and the customer notified.");
+  if (form.dataset.quoteForm) return send(`/admin/quotes/${form.dataset.quoteForm}`, "PATCH", Object.fromEntries(new FormData(form)), "Quotation updated.");
+  if (form.dataset.packageItem) return send(`/admin/packages/${form.dataset.packageItem}/items`, "POST", Object.fromEntries(new FormData(form)), "Item added to the set.");
+
+  if (form.id === "customer-search") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const query = String(new FormData(form).get("q") || "").trim();
+    return go(`/admin/customers${query ? `?${new URLSearchParams({ q: query })}` : ""}`);
+  }
+
+  if (form.id === "import-form") {
+    event.preventDefault(); event.stopImmediatePropagation();
+    const button = form.querySelector("button"); button.disabled = true; button.innerHTML = `${icon("spinner")} Importing…`;
+    try {
+      const result = await request("/admin/products/import", { method: "POST", body: new FormData(form) });
+      document.querySelector("#import-result").innerHTML = `<div class="success-note">${icon("circle-check")}<h3>${esc(result.message)}</h3>${result.skipped.length ? `<p>${result.skipped.length} row${result.skipped.length === 1 ? "" : "s"} skipped: ${esc(result.skipped.slice(0, 20).join(", "))}</p>` : ""}<p><a class="btn primary" href="/admin/products">Review the imported products</a></p></div>`;
+      form.reset();
+    } catch (error) { toast(error.message, "error"); }
+    finally { button.disabled = false; button.innerHTML = "Import products"; }
+    return;
+  }
+}, true);
+
+// The stock screen loads the size and colour options for the chosen product.
+document.addEventListener("change", async (event) => {
+  if (event.target.id !== "stock-product") return;
+  const target = document.querySelector("#stock-variant");
+  target.innerHTML = '<option value="">Loading…</option>';
+  try {
+    const detail = await request(`/admin/products/${event.target.value}`);
+    const variants = detail.variants || [];
+    target.innerHTML = variants.length
+      ? variants.map((variant) => `<option value="${variant.id}">${esc([variant.size, variant.colour].filter(Boolean).join(" / ") || "Standard")} — ${variant.stock} in stock</option>`).join("")
+      : '<option value="">This product has no options yet</option>';
+  } catch { target.innerHTML = '<option value="">Could not load the options</option>'; }
+});

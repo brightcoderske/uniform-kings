@@ -36,8 +36,11 @@ try {
       await connection.execute("DELETE FROM product_variants WHERE product_id=?",[saved.id]);
       const sizes=uniqueText(product.sizes); if (!sizes.length) sizes.push("");
       const colours=uniqueText(product.colours); if (!colours.length) colours.push("");
-      for(const size of sizes) for(const colour of colours) await connection.execute("INSERT INTO product_variants(product_id,size,colour,sku,stock,low_stock_level,price_adjustment) VALUES(?,?,?,?,0,5,0)",[saved.id,size.trim(),colour.trim(),`UKV-${nanoid(10).toUpperCase()}`]);
+      // Stock is tracked per size/colour option; option_stock (or stock) is the opening quantity for each option.
+      const optionStock=Math.max(0,Math.floor(Number(product.option_stock ?? product.stock ?? 0)));
+      for(const size of sizes) for(const colour of colours) await connection.execute("INSERT INTO product_variants(product_id,size,colour,sku,stock,low_stock_level,price_adjustment) VALUES(?,?,?,?,?,5,0)",[saved.id,size.trim(),colour.trim(),`UKV-${nanoid(10).toUpperCase()}`,optionStock]);
     }
+    await connection.execute("UPDATE products SET stock=(SELECT COALESCE(SUM(stock),0) FROM product_variants WHERE product_id=? AND is_active=1) WHERE id=? AND EXISTS(SELECT 1 FROM product_variants WHERE product_id=?)",[saved.id,saved.id,saved.id]);
     if (Array.isArray(product.images) && product.images.length) {
       if (product.replace_images) await connection.execute("DELETE FROM product_images WHERE product_id=?",[saved.id]);
       for(const [index,image] of product.images.entries()) { const metadata=typeof image === "object" ? image : {}; const path=text(typeof image === "string" ? image : image.path,500); if(!path || (!path.startsWith("/uploads/") && !/^https:\/\//i.test(path))) throw new Error(`Invalid image path for ${name}`); const [[existingImage]]=await connection.execute("SELECT id FROM product_images WHERE product_id=? AND image_path=? LIMIT 1",[saved.id,path]); if(!existingImage) await connection.execute("INSERT INTO product_images(product_id,image_path,alt_text,source_url,license_name,credit_text,sort_order) VALUES(?,?,?,?,?,?,?)",[saved.id,path,text(metadata.alt || `${name} - Uniform Kings Kenya`,190),text(metadata.source_url,500),text(metadata.license,120),text(metadata.credit,255),index]); }
